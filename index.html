@@ -3574,8 +3574,15 @@ function applyVictoryDecor(){
 applyVictoryDecor();
 
 /* bus stops: shelter, sign, waiting passengers */
-var stopGroups=[],sgByStop={};
-function stopGroupOf(st){return sgByStop[st.name+'@'+st.d];}
+var stopGroups=[],sgByStop={},sgByD={};
+function stopGroupOf(st){
+  if(!st)return null;
+  /* 2.2.1: route-mode stops carry generated names (ঢাকা টার্মিনাল,
+     via, destination) at the same distances as highway stops, so
+     name@d misses. Reuse the physical shelter/passengers at that d;
+     without this, boarding threw every frame and froze the game. */
+  return sgByStop[st.name+'@'+st.d]||sgByD[st.d]||null;
+}
 /* ---- people: articulated low-poly figures (head/hair/face, arms, legs, shoes) ---- */
 var _pGeo=null,_pMat={};
 function pMat(color){
@@ -3783,7 +3790,7 @@ ALL_STOPS.forEach(function(st,idx){
     g.add(p);people.push(p);
   }
   scene.add(g);
-  stopGroups.push({group:g,people:people,stop:st});sgByStop[st.name+'@'+st.d]={group:g,people:people,stop:st};
+  stopGroups.push({group:g,people:people,stop:st});sgByStop[st.name+'@'+st.d]={group:g,people:people,stop:st};sgByD[st.d]=sgByStop[st.name+'@'+st.d];
 });
 
 /* pedestrians on the footpaths + traffic police at the crossings */
@@ -7257,6 +7264,9 @@ function atStop(){
   return Math.abs(P.d-st.d)<20 && Math.abs(P.speed)<0.6 && P.x<-3.2;
 }
 function openDoor(){
+  /* 2.2.1: tapping door while boarding closes it and finishes at
+     once — the player can always get moving again, never stuck. */
+  if(state==='boarding'){finishBoarding();return;}
   if(state!=='playing')return;
   if(!atStop()){
     var st=MODE==='free'?nearestStop():STOPS[G.stopIdx];
@@ -7266,8 +7276,14 @@ function openDoor(){
     return;
   }
   var stop=MODE==='free'?nearestStop():STOPS[G.stopIdx];
-  state='boarding';G.boardT=0;G.boardStop=stop;
-  G.boardCount=stop.pax;
+  if(!stop)return;
+  state='boarding';G.boardT=0;G.boardStop=stop;G.boardStartMs=performance.now();
+  G.boardCount=Math.max(0,Math.min(20,stop.pax|0));
+  /* fresh waiting passengers at the physical stop, every time */
+  var sg0=stopGroupOf(stop);
+  if(sg0&&sg0.people)sg0.people.forEach(function(p){
+    p.visible=true;p.position.copy(p.userData.home);
+    p.rotation.y=p.userData.homeRot;p.rotation.z=0;});
   airHiss(0.06,0.45);          /* pneumatic door */
   bellSound(-0.5,0.045);      /* helper's bell */
   helperSay('call',true);     /* আসেন আসেন! ওঠেন ওঠেন! */
@@ -7275,6 +7291,8 @@ function openDoor(){
 }
 function finishBoarding(){
   var st=G.boardStop;
+  if(!st){if(state==='boarding')state='playing';return;}
+  G.boardStop=null; /* first, so a re-entry cannot double-count */
   var precision=Math.max(0,20-Math.abs(P.d-st.d));
   var bonus=Math.round(precision*2);
   var fare=Math.round(G.boardCount*routeFare*fareMult());
@@ -7289,7 +7307,6 @@ function finishBoarding(){
     },4300);                   /* ভাড়া কাটেন, ভাড়া কাটেন! */
   }
   toast('+৳'+bn(fare+bonus)+'  ('+bn(G.boardCount)+' যাত্রী'+(bonus>18?', নিখুঁত পার্কিং বোনাস!':'')+')',2800);
-  G.boardStop=null;
   if(MODE==='free'){
     /* fresh passengers appear for next time */
     var sg=stopGroupOf(st);
@@ -8816,7 +8833,9 @@ function step(dt){
       G.boardT+=dt;
       var sg=stopGroupOf(G.boardStop);
       var dur=0.55+G.boardCount*0.34;
-      sg.people.forEach(function(p,i){
+      /* 2.2.1: never throw here — a missing passenger group must
+         not freeze boarding; the watchdog below always finishes. */
+      ((sg&&sg.people)||[]).forEach(function(p,i){
         var t=clamp((G.boardT-i*0.34)/0.55,0,1);
         if(t>0){
           p.position.x=p.userData.home.x+((P.x-1.55)-p.userData.home.x)*t;
@@ -8828,7 +8847,8 @@ function step(dt){
           if(t>=1)p.visible=false;
         }
       });
-      if(G.boardT>dur+0.25)finishBoarding();
+      if(G.boardT>dur+0.25||G.boardT>12||
+         performance.now()-(G.boardStartMs||0)>10000)finishBoarding();
     }
 
     /* --- tyre smoke / rain spray when sliding or braking hard --- */
@@ -9076,7 +9096,7 @@ function step(dt){
   });
   stopGroups.forEach(function(sg){
     if(Math.abs(sg.stop.d-P.d)>(GFX.tier==='low'?75:110))return;
-    if(state==='boarding'&&G.boardStop===sg.stop)return;
+    if(state==='boarding'&&G.boardStop&&G.boardStop.d===sg.stop.d)return;
     sg.people.forEach(function(p){
       if(!p.visible)return;
       p.rotation.z=Math.sin(nowS*1.3+p.userData.phase)*0.025;
@@ -11017,7 +11037,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.2.0';
+var GAME_VER='2.2.1';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
