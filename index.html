@@ -220,6 +220,23 @@
   .lobbyPanelClose:active{background:#ff8a00;color:#1d1000}
   .lobbyPanelBody{overflow-y:auto;padding:13px 14px 16px;scrollbar-width:thin}
   .lobbyPanelSec.hidden{display:none}
+  /* 2.2.0 সারা দেশের রুট picker */
+  .routePickHead{margin:14px 0 7px;color:#ff9d1c;font-size:14.5px;font-weight:900}
+  .routePickHead:first-child{margin-top:2px}
+  .routeGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+  .routeGrid.dist{grid-template-columns:repeat(3,1fr)}
+  .routeBtn{padding:8px 9px;border:1px solid rgba(255,255,255,.24);border-radius:7px;
+    background:rgba(255,255,255,.07);color:#fff;font-family:inherit;text-align:left;cursor:pointer}
+  .routeBtn:active{transform:scale(.98)}
+  .routeBtn.sel{border-color:#ffb300;background:linear-gradient(180deg,rgba(255,179,0,.36),rgba(255,106,0,.24));
+    box-shadow:inset 0 0 0 1px rgba(255,179,0,.6)}
+  .routeBtn .rn{display:block;font-size:13.5px;font-weight:900;line-height:1.25}
+  .routeBtn .rm{display:block;margin-top:2px;font-size:10.5px;font-weight:700;color:#ffd08a}
+  .routeBtn.sel .rm{color:#fff3df}
+  .mpRouteSel{width:100%;box-sizing:border-box;padding:11px 10px;margin-bottom:4px;
+    border:2px solid rgba(255,179,0,.55);border-radius:9px;background:rgba(0,0,0,.5);
+    color:#fff;font-family:inherit;font-size:15.5px;font-weight:800}
+  .mpRouteSel:disabled{opacity:.75}
   .lobbyPanel .routeLine{margin:0 0 8px;font-size:15px;color:#e8f2f4}
   .lobbyPanel .routeLine b{color:#ffb300}
   .lobbyPanel .how{margin:0 0 14px;color:#dbe7ea}
@@ -650,6 +667,10 @@
           <span class="lobbyMenuIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8 17.5C13 15 9 10 15.8 6.7" stroke-dasharray="3 3"/></svg></span>
           <span class="lobbyMenuText"><span class="mt">ট্যুর মোড</span><span class="md">ঢাকা → কক্সবাজার</span></span>
         </button>
+        <button class="mode" data-mode="route">
+          <span class="lobbyMenuIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/><circle cx="12" cy="11" r="2.2"/></svg></span>
+          <span class="lobbyMenuText"><span class="mt">সারা দেশ রুট</span><span class="md" id="routeModeSub">৮ বিভাগ · ৬৪ জেলা</span></span>
+        </button>
       </div>
 
       <button class="lobbyNavBtn" id="lobbyMultiBtn">
@@ -663,7 +684,7 @@
       </button>
       <button class="lobbyNavBtn" data-lobby-panel="route">
         <span class="lobbyMenuIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.8v2M1.8 8h2M3.6 3.6l1.4 1.4M12.4 3.6 11 5"/><path d="M10 20h8.5a3.5 3.5 0 0 0 .6-6.9A5 5 0 0 0 9.4 15 3 3 0 0 0 10 20Z"/></svg></span>
-        <span class="lobbyMenuText"><span class="mt">রুট ও আবহাওয়া</span><span class="md">সময় · বৃষ্টি · কুয়াশা</span></span>
+        <span class="lobbyMenuText"><span class="mt">রুট ও আবহাওয়া</span><span class="md">সব জায়গার রোড · সময় · আবহাওয়া</span></span>
       </button>
       <button class="lobbyNavBtn" id="lobbyMapBtn2">
         <span class="lobbyMenuIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg></span>
@@ -684,6 +705,8 @@
       <div class="lobbyPanelBody">
         <section class="lobbyPanelSec hidden" data-lobby-section="route">
           <div class="routeLine" id="routeLine">রুট: <b>মতিঝিল → গুলিস্তান → শাহবাগ → ফার্মগেট → মিরপুর ১০ → উত্তরা</b></div>
+          <div class="skinLbl">🗺️ সারা দেশের রোড — জায়গা বাছো (৮ বিভাগ · ৬৪ জেলা)</div>
+          <div id="routePicker"></div>
           <p class="how" id="howText">ঢাকার ঘন জ্যাম ঠেলে বাস চালাও! রিকশা, টেসলা, সিএনজি, মোটরসাইকেল, পিকআপ, ভ্যান, সাইকেল আর ট্রাকের ফাঁক দিয়ে এগিয়ে প্রতিটি স্টপেজে থামো, দরজা খুলে যাত্রী তোলো আর ভাড়া কামাও। সামনে কেউ আটকে থাকলে <b>হর্ন</b> দাও — সরে যাবে। ধাক্কা খেলে জরিমানা!</p>
           <div class="skinLbl">সময়</div>
           <div class="seg" id="timeSegStart"></div>
@@ -1007,7 +1030,7 @@ function mpFreshState(){
     chat:[],countTimer:0,finShown:false,hornOn:false};
 }
 var MP=mpFreshState();
-var MP_VER=2;
+var MP_VER=3; /* 2.2.0: room route can be any place */
 
 /* ================= data ================= */
 var SKINS=[
@@ -1123,6 +1146,7 @@ function currentSaveObj(){
       skinId:(typeof playerSkin!=='undefined'&&playerSkin)
         ?playerSkin.id:'brtc',
       mode:(typeof MODE!=='undefined')?MODE:'city',
+      routeId:(typeof currentRouteId!=='undefined')?currentRouteId:'',
       timeMode:(typeof timeMode!=='undefined')?timeMode:'day',
       tod:(typeof tod!=='undefined')?tod:10,
       weather:(typeof weather!=='undefined')?weather:'sunny',
@@ -1286,7 +1310,7 @@ function normalizeSave(o){
       has=true;}});
   var skin=o.skinId||o.skin||o.selectedSkin;
   if(typeof skin==='string'&&skin){out.skinId=skin;has=true;}
-  ['mode','timeMode','tod','weather','lightsMode','cabinLightOn',
+  ['mode','routeId','timeMode','tod','weather','lightsMode','cabinLightOn',
    'wiperMode','wheelSize','gfxMode','gfxSafe','gfxTier','muted',
    'volume','camMode','victoryDecorOn'].forEach(function(k){
     if(o[k]!==undefined){out[k]=o[k];has=true;}});
@@ -1371,6 +1395,145 @@ var ROUTES={
    how:'স্টপেজের চাপ নেই, মিস হওয়ার জরিমানাও নেই — নিজের মতো ঘোরো। হাইওয়ের মাঝে অফরোড আর গ্রামের রাস্তাও আছে, আর মিনিম্যাপে ট্যাপ করলেই ৮ বিভাগসহ পুরো বাংলাদেশের মানচিত্র দেখতে পাবে। চাইলে যেকোনো স্টপেজে থেমে দরজা খুলে যাত্রীও তুলতে পারো, ভাড়া পাবে। শেষ করতে সেটিংস থেকে মেনুতে ফিরো।',
    cap:'বাংলাদেশ · ফ্রি ড্রাইভ',startToast:'ফ্রি ড্রাইভ — যেখানে খুশি যাও!',endTitle:'ফ্রি ড্রাইভ শেষ'}
 };
+
+/* ================= 2.2.0 সারা দেশের রোড =================
+   Safayet: "এখন সব জায়গার রোড এড করো" — every place, not just
+   Dhaka->Cox's Bazar. One shared intercity road segment (the
+   highway stretch) is re-dressed per route: Bengali destination
+   signboards with real distances, region scenery theme (coast /
+   tea garden / hills / Padma bridge / Jamuna bridge / haor / port /
+   northern plains / river-ferry), named stops and fare by real
+   distance. All 8 divisions and all 64 districts are selectable
+   destinations from Dhaka, plus featured intercity routes between
+   major cities. Procedural segments, not 64 hand-built maps — that
+   keeps the OTA bundle ~600 KB and the phone lag-free. */
+var ROUTE_DIVS=[['ঢাকা','🏙️'],['চট্টগ্রাম','⚓'],['রাজশাহী','🥭'],
+ ['খুলনা','🌳'],['বরিশাল','⛴️'],['সিলেট','🍃'],['রংপুর','🌾'],['ময়মনসিংহ','🏞️']];
+/* [name, divisionIdx, kmFromDhaka, theme, lon, lat] — all 64 districts */
+var DISTRICTS=[
+ ['ঢাকা',0,0,'local',90.41,23.81],['গাজীপুর',0,35,'local',90.42,24.00],
+ ['নারায়ণগঞ্জ',0,20,'local',90.50,23.62],['টাঙ্গাইল',0,98,'jamuna',89.92,24.25],
+ ['কিশোরগঞ্জ',0,140,'haor',90.78,24.44],['মানিকগঞ্জ',0,65,'river',90.00,23.86],
+ ['মুন্সীগঞ্জ',0,35,'river',90.53,23.54],['নরসিংদী',0,55,'field',90.72,23.92],
+ ['ফরিদপুর',0,140,'padma',89.84,23.61],['গোপালগঞ্জ',0,210,'padma',89.83,23.01],
+ ['মাদারীপুর',0,110,'padma',90.21,23.16],['রাজবাড়ী',0,180,'padma',89.64,23.76],
+ ['শরীয়তপুর',0,95,'padma',90.35,23.22],
+ ['চট্টগ্রাম',1,265,'port',91.78,22.36],['কক্সবাজার',1,410,'coast',91.98,21.43],
+ ['কুমিল্লা',1,100,'field',91.18,23.46],['ফেনী',1,160,'field',91.40,23.02],
+ ['নোয়াখালী',1,180,'coast',91.10,22.87],['লক্ষ্মীপুর',1,200,'coast',90.84,22.94],
+ ['চাঁদপুর',1,115,'river',90.67,23.23],['ব্রাহ্মণবাড়িয়া',1,110,'field',91.11,23.96],
+ ['রাঙামাটি',1,320,'hill',92.20,22.65],['খাগড়াছড়ি',1,270,'hill',91.98,23.12],
+ ['বান্দরবান',1,340,'hill',92.22,22.20],
+ ['রাজশাহী',2,260,'plain',88.60,24.37],['বগুড়া',2,200,'plain',89.37,24.85],
+ ['পাবনা',2,210,'jamuna',89.24,24.01],['সিরাজগঞ্জ',2,140,'jamuna',89.71,24.45],
+ ['নাটোর',2,215,'plain',89.00,24.42],['নওগাঁ',2,275,'plain',88.94,24.79],
+ ['জয়পুরহাট',2,265,'plain',89.02,25.10],['চাঁপাইনবাবগঞ্জ',2,310,'plain',88.28,24.60],
+ ['খুলনা',3,280,'port',89.55,22.82],['যশোর',3,230,'padma',89.21,23.17],
+ ['কুষ্টিয়া',3,230,'padma',89.12,23.90],['ঝিনাইদহ',3,240,'field',89.18,23.55],
+ ['মাগুরা',3,205,'field',89.42,23.49],['নড়াইল',3,230,'river',89.50,23.17],
+ ['বাগেরহাট',3,320,'coast',89.79,22.65],['সাতক্ষীরা',3,320,'coast',89.07,22.72],
+ ['চুয়াডাঙ্গা',3,255,'field',88.85,23.64],['মেহেরপুর',3,280,'field',88.63,23.76],
+ ['বরিশাল',4,185,'river',90.37,22.70],['পটুয়াখালী',4,270,'coast',90.33,22.36],
+ ['ভোলা',4,280,'river',90.65,22.69],['পিরোজপুর',4,230,'river',90.00,22.58],
+ ['বরগুনা',4,300,'coast',90.13,22.16],['ঝালকাঠি',4,200,'river',90.20,22.64],
+ ['সিলেট',5,245,'tea',91.87,24.90],['মৌলভীবাজার',5,195,'tea',91.73,24.48],
+ ['হবিগঞ্জ',5,165,'haor',91.42,24.38],['সুনামগঞ্জ',5,300,'haor',91.40,25.07],
+ ['রংপুর',6,320,'plain',89.25,25.74],['দিনাজপুর',6,380,'plain',88.64,25.63],
+ ['কুড়িগ্রাম',6,380,'plain',89.64,25.81],['গাইবান্ধা',6,270,'plain',89.54,25.33],
+ ['নীলফামারী',6,380,'plain',88.86,25.93],['লালমনিরহাট',6,360,'plain',89.45,25.92],
+ ['ঠাকুরগাঁও',6,430,'plain',88.47,26.03],['পঞ্চগড়',6,470,'plain',88.55,26.34],
+ ['ময়মনসিংহ',7,120,'field',90.42,24.75],['জামালপুর',7,190,'jamuna',89.94,24.92],
+ ['শেরপুর',7,200,'hill',90.02,25.02],['নেত্রকোণা',7,170,'haor',90.73,24.88]
+];
+/* featured intercity: [id, from, to, km, theme, viaCsv, toLon, toLat, fromLon, fromLat] */
+var FEATURED_ROUTES=[
+ ['f-ctg','ঢাকা','চট্টগ্রাম',265,'port','কুমিল্লা,ফেনী',91.78,22.36,90.41,23.81],
+ ['f-cox','ঢাকা','কক্সবাজার',410,'coast','কুমিল্লা,চট্টগ্রাম',91.98,21.43,90.41,23.81],
+ ['f-syl','ঢাকা','সিলেট',245,'tea','নরসিংদী,হবিগঞ্জ,মৌলভীবাজার',91.87,24.90,90.41,23.81],
+ ['f-khu','ঢাকা','খুলনা',280,'port','ফরিদপুর,যশোর',89.55,22.82,90.41,23.81],
+ ['f-raj','ঢাকা','রাজশাহী',260,'plain','টাঙ্গাইল,সিরাজগঞ্জ,নাটোর',88.60,24.37,90.41,23.81],
+ ['f-bar','ঢাকা','বরিশাল',185,'river','মাদারীপুর,ঝালকাঠি',90.37,22.70,90.41,23.81],
+ ['f-ran','ঢাকা','রংপুর',320,'plain','টাঙ্গাইল,বগুড়া,গাইবান্ধা',89.25,25.74,90.41,23.81],
+ ['f-mym','ঢাকা','ময়মনসিংহ',120,'field','গাজীপুর,ভালুকা',90.42,24.75,90.41,23.81],
+ ['f-cum','ঢাকা','কুমিল্লা',100,'field','নারায়ণগঞ্জ,দাউদকান্দি',91.18,23.46,90.41,23.81],
+ ['f-gaz','ঢাকা','গাজীপুর',35,'local','উত্তরা,টঙ্গী',90.42,24.00,90.41,23.81],
+ ['f-nar','ঢাকা','নারায়ণগঞ্জ',20,'local','যাত্রাবাড়ী,চাষাঢ়া',90.50,23.62,90.41,23.81],
+ ['f-ctgcox','চট্টগ্রাম','কক্সবাজার',150,'coast','পটিয়া,চকরিয়া',91.98,21.43,91.78,22.36],
+ ['f-khubar','খুলনা','বরিশাল',120,'river','বাগেরহাট,পিরোজপুর',90.37,22.70,89.55,22.82],
+ ['f-rajran','রাজশাহী','রংপুর',190,'plain','বগুড়া,গাইবান্ধা',89.25,25.74,88.60,24.37],
+ ['f-sylmou','সিলেট','মৌলভীবাজার',60,'tea','ফেঞ্চুগঞ্জ,শ্রীমঙ্গল',91.73,24.48,91.87,24.90],
+ ['f-bog','ঢাকা','বগুড়া',200,'plain','টাঙ্গাইল,সিরাজগঞ্জ',89.37,24.85,90.41,23.81],
+ ['f-jas','ঢাকা','যশোর',230,'padma','ফরিদপুর,মাগুরা',89.21,23.17,90.41,23.81],
+ ['f-kus','ঢাকা','কুষ্টিয়া',230,'padma','ফরিদপুর,রাজবাড়ী',89.12,23.90,90.41,23.81],
+ ['f-din','ঢাকা','দিনাজপুর',380,'plain','বগুড়া,রংপুর',88.64,25.63,90.41,23.81],
+ ['f-kua','ঢাকা','কুয়াকাটা',320,'coast','বরিশাল,পটুয়াখালী',90.12,21.82,90.41,23.81],
+ ['f-ban','ঢাকা','বান্দরবান',340,'hill','কুমিল্লা,চট্টগ্রাম',92.22,22.20,90.41,23.81],
+ ['f-sun','ঢাকা','সুনামগঞ্জ',300,'haor','হবিগঞ্জ,সিলেট',91.40,25.07,90.41,23.81],
+ ['f-tan','ঢাকা','টাঙ্গাইল',98,'jamuna','গাজীপুর,মির্জাপুর',89.92,24.25,90.41,23.81],
+ ['f-far','ঢাকা','ফরিদপুর',140,'padma','পদ্মা সেতু,ভাঙ্গা',89.84,23.61,90.41,23.81]
+];
+var THEME_INFO={
+ coast:{icon:'🏖️',label:'সমুদ্র সৈকত',how:'সমুদ্রের ধার ধরে রাস্তা — বালি, ছাতা আর ঢেউয়ের শব্দ।'},
+ tea:{icon:'🍃',label:'চা-বাগান',how:'সবুজ চা-বাগান আর ছোট পাহাড়ের ফাঁক দিয়ে রাস্তা।'},
+ hill:{icon:'⛰️',label:'পাহাড়ি রাস্তা',how:'পাহাড় ঘেরা আঁকাবাঁকা রাস্তা — মোড়ে আস্তে চালাও।'},
+ padma:{icon:'🌉',label:'পদ্মা সেতু',how:'বিশাল পদ্মা সেতু পেরিয়ে নদীর ওপারে যাবে।'},
+ jamuna:{icon:'🌉',label:'যমুনা সেতু',how:'যমুনা সেতু পেরিয়ে উত্তরবঙ্গের রাস্তা।'},
+ haor:{icon:'🛶',label:'হাওর',how:'হাওরের পানির মাঝ দিয়ে রাস্তা, দুই পাশে নৌকা।'},
+ port:{icon:'⚓',label:'বন্দর শহর',how:'বন্দরের ক্রেন আর কন্টেইনারের সারি পাশে রেখে চালাও।'},
+ plain:{icon:'🌾',label:'উত্তরের মাঠ',how:'ধানক্ষেত আর খোলা মাঠের মাঝ দিয়ে সোজা হাইওয়ে।'},
+ river:{icon:'⛴️',label:'নদী-ফেরি',how:'নদীর ধার, ফেরিঘাট আর নৌকার সারি।'},
+ local:{icon:'🏙️',label:'শহরের রাস্তা',how:'শহরের ব্যস্ত রাস্তা, দোকানপাট আর জ্যাম।'},
+ field:{icon:'🌿',label:'সবুজ মাঠ',how:'সবুজ মাঠ আর গ্রামের ফাঁক দিয়ে হাইওয়ে।'}
+};
+var DIV_VIA=['গাজীপুর,টাঙ্গাইল','কুমিল্লা,ফেনী','টাঙ্গাইল,সিরাজগঞ্জ',
+ 'ফরিদপুর,যশোর','মাদারীপুর,ঝালকাঠি','নরসিংদী,হবিগঞ্জ',
+ 'টাঙ্গাইল,বগুড়া','গাজীপুর,ভালুকা'];
+var ALL_ROUTES={};
+FEATURED_ROUTES.forEach(function(r){
+  ALL_ROUTES[r[0]]={id:r[0],from:r[1],to:r[2],km:r[3],theme:r[4],
+    via:r[5]?r[5].split(','):[],toLL:[r[6],r[7]],fromLL:[r[8],r[9]],
+    div:-1,featured:true};
+});
+DISTRICTS.forEach(function(d,i){
+  var via=DIV_VIA[d[1]].split(',').filter(function(v){return v!==d[0];});
+  ALL_ROUTES['d'+i]={id:'d'+i,from:'ঢাকা',to:d[0],km:Math.max(d[2],12),
+    theme:d[3],via:via,toLL:[d[4],d[5]],fromLL:[90.41,23.81],div:d[1]};
+});
+var currentRouteId='f-syl';
+var currentRoute=ALL_ROUTES[currentRouteId];
+function routeById(id){return ALL_ROUTES[id]||null;}
+function routeFareFor(km){return Math.max(30,Math.min(320,Math.round(km*0.55)));}
+function routeNameOf(id){
+  if(id==='dhaka')return 'ঢাকা';
+  if(id==='cox')return 'ঢাকা–কক্সবাজার';
+  var r=routeById(id);
+  return r?r.from+'–'+r.to:'ঢাকা';
+}
+/* build the playable ROUTES.route entry for a chosen place */
+function buildRouteEntry(r){
+  var pos=[2380,2800,3660,4260,4860,5440];
+  var names=[r.from+' টার্মিনাল'];
+  var via=r.via.slice(0,4);
+  while(via.length<4)via.push(['হাইওয়ে বিরতি','চা স্টল বিরতি',
+    'বাজার বিরতি','নদীর ধার বিরতি'][via.length]);
+  names=names.concat(via);names.push(r.to);
+  var stops=pos.map(function(d,i){
+    return {name:names[i],d:d,pax:8+((i*3+r.km)%6)};});
+  var ti=THEME_INFO[r.theme]||THEME_INFO.field;
+  return {stops:stops,startD:2300,endD:5560,fare:routeFareFor(r.km),
+    board:r.from+' ⇄ '+r.to,
+    line:'রুট: <b>'+names.join(' → ')+'</b> · '+bn(r.km)+' কিমি · ভাড়া ৳'+
+      bn(routeFareFor(r.km))+'/জন',
+    how:ti.icon+' <b>'+r.from+' থেকে '+r.to+'</b> — '+bn(r.km)+
+      ' কিমি পথ। '+ti.how+
+      ' পথে টোল প্লাজায় <b>৳২০০ টোল</b>, প্রতিটি স্টপেজে যাত্রী তোলো, '+
+      'সাইনবোর্ড দেখে দূরত্ব বুঝো। বিপরীত লেনেও যেতে পারবে — '+
+      'উল্টা দিকের গাড়ি হর্ন দেবে, সাবধান!',
+    cap:'বাংলাদেশ · '+r.from+'–'+r.to,
+    startToast:r.from+' টার্মিনালে যাত্রী তুলে '+r.to+' রওনা দাও!',
+    endTitle:r.to+' পৌঁছে গেছো! 🎉'};
+}
+ROUTES.route=buildRouteEntry(currentRoute);
 var MODE='city';
 var STOPS=CITY_STOPS;
 var ROUTE_END=2480, routeStartD=0, routeFare=30, routeBoard='মতিঝিল ⇄ উত্তরা';
@@ -3086,6 +3249,207 @@ var ROAD_W=18;
 })();
 var tollArm=null,tollPaid=false;
 
+/* ================= 2.2.0 route themes + signboards =================
+   One instanced group per region theme, built once, only the
+   selected route's theme visible — a handful of draw calls, no
+   per-route assets, so phone FPS is untouched. Dynamic boards
+   carry real Bengali destination + distance text and are redrawn
+   when the place changes. */
+var routeThemeGroups={},routeSignBoards=[];
+function routeSignTexture(lines,bg,fg){
+  var c=cnv(512,160),g=c.getContext('2d');
+  g.fillStyle=bg;g.fillRect(0,0,512,160);
+  g.strokeStyle=fg;g.lineWidth=7;g.strokeRect(7,7,498,146);
+  g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+  if(lines.length===1){
+    g.font='700 56px "Noto Sans Bengali",sans-serif';
+    g.fillText(lines[0],256,84,480);
+  }else{
+    g.font='700 52px "Noto Sans Bengali",sans-serif';
+    g.fillText(lines[0],256,52,480);
+    g.font='700 44px "Noto Sans Bengali",sans-serif';
+    g.fillText(lines[1],256,116,480);
+  }
+  return tex(c);
+}
+(function buildRouteThemes(){
+  var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+      pos=new THREE.Vector3(),scl=new THREE.Vector3();
+  function inst(geo,mat,list){
+    var mesh=new THREE.InstancedMesh(geo,mat,list.length);
+    list.forEach(function(p,i){
+      e.set(p[6]||0,p[5]||0,p[7]||0);q.setFromEuler(e);
+      pos.set(p[0],p[1],p[2]);scl.set(p[3],p[4],p[3]);
+      m4.compose(pos,q,scl);mesh.setMatrixAt(i,m4);
+    });
+    mesh.frustumCulled=false;
+    return mesh;
+  }
+  function spots(step,x0,x1,y){
+    var out=[];
+    for(var d=2520;d<5520;d+=step){
+      out.push([-(x0+((d*7)%Math.max(1,(x1-x0)))),y,-d]);
+      out.push([(x0+((d*11)%Math.max(1,(x1-x0)))),y,-d-step/2]);
+    }
+    return out;
+  }
+  function mat(c,rough){return new THREE.MeshStandardMaterial(
+    {color:c,roughness:rough==null?1:rough});}
+  function group(name){var g=new THREE.Group();g.visible=false;
+    routeThemeGroups[name]=g;scene.add(g);return g;}
+  var cone=new THREE.ConeGeometry(1,1,8),sph=new THREE.SphereGeometry(1,9,7),
+      box=new THREE.BoxGeometry(1,1,1),cyl=new THREE.CylinderGeometry(1,1,1,9);
+
+  /* coast: sand strip + sea on the right, umbrellas, palms */
+  var g=group('coast');
+  var sand=new THREE.Mesh(new THREE.PlaneGeometry(120,3300),mat(0xe6d3a3));
+  sand.rotation.x=-Math.PI/2;sand.position.set(72,-0.03,-4000);g.add(sand);
+  var sea=new THREE.Mesh(new THREE.PlaneGeometry(260,3300),
+    new THREE.MeshStandardMaterial({color:0x1f7fa8,roughness:.18,metalness:.35}));
+  sea.rotation.x=-Math.PI/2;sea.position.set(210,-0.01,-4000);g.add(sea);
+  g.add(inst(cone,mat(0xf42a41,.85),
+    spots(150,17,30,2.4).map(function(p){return [p[0],p[1],p[2],2,0.75];})));
+  g.add(inst(cyl,mat(0x8a6a45),
+    spots(150,17,30,1.1).map(function(p){return [p[0],p[1],p[2],0.06,2.3];})));
+  g.add(inst(sph,mat(0x2e8b4a),spots(95,14,20,4.6).map(
+    function(p){return [p[0],p[1],p[2],1.7,1.1];})));
+
+  /* tea: neat dark-green bush rows + low hills */
+  g=group('tea');
+  g.add(inst(sph,mat(0x1f6b35),spots(26,15,44,0.55).map(
+    function(p){return [p[0],p[1],p[2],3.4,0.95];})));
+  g.add(inst(sph,mat(0x2c7f42),spots(34,20,52,0.5).map(
+    function(p){return [p[0],p[1],p[2],2.8,0.8];})));
+  g.add(inst(sph,mat(0x4a7a52),spots(420,95,140,-3).map(
+    function(p){return [p[0],p[1],p[2],62,22];})));
+
+  /* hills: big green hills both sides + pine-like cones */
+  g=group('hill');
+  g.add(inst(sph,mat(0x3c6b4a),spots(300,70,115,-4).map(
+    function(p){return [p[0],p[1],p[2],55,30];})));
+  g.add(inst(cone,mat(0x27603a),spots(60,15,26,3.4).map(
+    function(p){return [p[0],p[1],p[2],1.6,5.4];})));
+
+  /* padma / jamuna: long bridge truss over a wide river band */
+  ['padma','jamuna'].forEach(function(name){
+    var gg=group(name);
+    var river=new THREE.Mesh(new THREE.PlaneGeometry(900,760),
+      new THREE.MeshStandardMaterial({color:0x2e7fa8,roughness:.2,metalness:.3}));
+    river.rotation.x=-Math.PI/2;river.position.set(0,-0.5,-3850);gg.add(river);
+    var steel=mat(0x8d99a3,.45);
+    var piers=[],posts=[],beams=[];
+    for(var d=3500;d<=4200;d+=100){
+      piers.push([-13,2.2,-d,1.6,7]);piers.push([13,2.2,-d,1.6,7]);
+      posts.push([-10.6,4.6,-d,0.22,7.4]);posts.push([10.6,4.6,-d,0.22,7.4]);
+    }
+    for(var d2=3525;d2<4200;d2+=50){
+      beams.push([-10.6,8.1,-d2,0.2,50,0,Math.PI/2]);
+      beams.push([10.6,8.1,-d2,0.2,50,0,Math.PI/2]);
+    }
+    gg.add(inst(cyl,mat(0xa8adb0,.9),piers));
+    gg.add(inst(box,steel,posts));
+    var beamMesh=inst(box,steel,beams.map(function(p){
+      return [p[0],p[1],p[2],1,1,0,p[6]];}));
+    /* beams scaled via geometry instead: long thin boxes */
+    beamMesh.geometry=new THREE.BoxGeometry(0.22,0.22,52);
+    gg.add(beamMesh);
+    var deck=new THREE.Mesh(new THREE.BoxGeometry(23,0.5,760),mat(0x9aa0a3,.9));
+    deck.position.set(0,0.28,-3850);gg.add(deck);
+  });
+
+  /* haor: water both sides + boats */
+  g=group('haor');
+  [-1,1].forEach(function(sd){
+    var w=new THREE.Mesh(new THREE.PlaneGeometry(220,3300),
+      new THREE.MeshStandardMaterial({color:0x3d8fb5,roughness:.22,metalness:.3}));
+    w.rotation.x=-Math.PI/2;w.position.set(sd*125,-0.02,-4000);g.add(w);
+  });
+  g.add(inst(box,mat(0x6b4a2d,.9),spots(210,22,60,0.35).map(
+    function(p){return [p[0],p[1],p[2],1.6,0.55,p[2]%3];})));
+  g.add(inst(cone,mat(0xe8e2d4,.9),spots(210,22,60,1.5).map(
+    function(p){return [p[0],p[1],p[2],0.9,1.9];})));
+
+  /* port: container stacks + cranes */
+  g=group('port');
+  var contCols=[0xd35400,0x2471a3,0x229954,0xb7950b];
+  contCols.forEach(function(c,ci){
+    g.add(inst(box,mat(c,.7),spots(170,24,46,1.3+ci*0).filter(
+      function(p,i){return i%4===ci;}).map(
+      function(p){return [p[0],p[1],p[2],6,2.6];})));
+  });
+  var cranePosts=[],craneArms=[];
+  for(var cd=2800;cd<5400;cd+=520){
+    cranePosts.push([-26,9,-cd,0.7,18]);cranePosts.push([-38,9,-cd,0.7,18]);
+    craneArms.push([-32,18.4,-cd,20,0.8]);
+  }
+  g.add(inst(box,mat(0x707b7c,.5),cranePosts));
+  g.add(inst(box,mat(0xf39c12,.5),craneArms));
+
+  /* plain: golden wheat/rice patches + haystacks */
+  g=group('plain');
+  g.add(inst(box,mat(0xd9b84a),spots(180,30,70,0.12).map(
+    function(p){return [p[0],p[1],p[2],34,0.24];})));
+  g.add(inst(cone,mat(0xc9a44e),spots(140,15,24,1.15).map(
+    function(p){return [p[0],p[1],p[2],1.4,2.3];})));
+
+  /* river: ferry ghat boats + launch shapes */
+  g=group('river');
+  [-1,1].forEach(function(sd){
+    var w=new THREE.Mesh(new THREE.PlaneGeometry(150,3300),
+      new THREE.MeshStandardMaterial({color:0x35779e,roughness:.22,metalness:.3}));
+    w.rotation.x=-Math.PI/2;w.position.set(sd*92,-0.02,-4000);g.add(w);
+  });
+  g.add(inst(box,mat(0xe8ece9,.7),spots(330,30,55,1.1).map(
+    function(p){return [p[0],p[1],p[2],3.2,2.2];})));
+  g.add(inst(box,mat(0x6b4a2d,.9),spots(160,18,34,0.3).map(
+    function(p){return [p[0],p[1],p[2],1.4,0.5,p[2]%2];})));
+
+  /* local / field: extra shop rows / field patches (light) */
+  g=group('local');
+  g.add(inst(box,mat(0xcbb79a,.92),spots(85,17,22,3.4).map(
+    function(p){return [p[0],p[1],p[2],7,6.8];})));
+  g=group('field');
+  g.add(inst(box,mat(0x86b8a2),spots(200,32,72,0.1).map(
+    function(p){return [p[0],p[1],p[2],36,0.2];})));
+
+  /* dynamic Bengali signboards along the intercity road */
+  var poleMat=new THREE.MeshStandardMaterial({color:0x39434a,roughness:.55,metalness:.5});
+  [2560,3130,3900,4520,5160].forEach(function(d){
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,4.8,7),poleMat);
+    pole.position.set(-12.5,2.4,-d);scene.add(pole);
+    var board=new THREE.Mesh(new THREE.PlaneGeometry(8.6,2.7),
+      new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+    board.position.set(-12.5,5.1,-d);scene.add(board);
+    routeSignBoards.push({mesh:board,d:d});
+  });
+  /* destination gantry board at the end of the road */
+  var endBoard=new THREE.Mesh(new THREE.PlaneGeometry(15,3),
+    new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  endBoard.position.set(0,5.6,-5538);scene.add(endBoard);
+  routeSignBoards.push({mesh:endBoard,d:5538,end:true});
+})();
+function applyRouteVisuals(r){
+  Object.keys(routeThemeGroups).forEach(function(k){
+    routeThemeGroups[k].visible=(!!r&&k===r.theme);
+  });
+  routeSignBoards.forEach(function(b){
+    if(!r){b.mesh.visible=false;return;}
+    b.mesh.visible=true;
+    var tex2;
+    if(b.end){
+      tex2=routeSignTexture([r.to,'স্বাগতম 🎉'],'#0e5aa8','#ffffff');
+    }else{
+      var frac=Math.max(0,(5440-b.d)/(5440-2380));
+      var remain=Math.max(1,Math.round(r.km*frac));
+      tex2=routeSignTexture([r.to+' '+bn(remain)+' কিমি',
+        r.from+' → '+r.to],'#006a4e','#ffffff');
+    }
+    if(b.mesh.material.map)b.mesh.material.map.dispose();
+    b.mesh.material.map=tex2;b.mesh.material.needsUpdate=true;
+  });
+}
+applyRouteVisuals(null);
+
 
 /* ================= Victory Day decor (lightweight) =================
    Flags on the existing lamp posts, red-green bunting across the road and
@@ -3197,7 +3561,7 @@ function victoryBannerTexture(){
 function applyVictoryDecor(){
   if(!victoryFlagMesh)return;
   var level=(GFX.mode==='auto'||GFX.tier==='low')?0:(GFX.tier==='med'?1:2);
-  victoryDecor.visible=victoryDecorOn&&MODE!=='highway';
+  victoryDecor.visible=victoryDecorOn&&MODE!=='highway'&&MODE!=='route';
   victoryFlagMesh.count=[12,20,28][level];
   victoryBuntingMesh.count=[6,10,14][level]*13;
   victoryBuntingLines.geometry.setDrawRange(0,[6,10,14][level]*12*2);
@@ -4204,10 +4568,10 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
   /* ---- whole cabin, seen from the pulled-back driver camera: ceiling,
      side panels + window pillars, seats, engine hump, long floor ---- */
   var ceilM=new THREE.MeshStandardMaterial({color:0xe4decb,roughness:.95,emissive:0x3d4036});
-  box(bodyG,ceilM,2.44,0.06,5.9,0,3.26,-1.75);            /* ceiling lining */
+  box(bodyG,ceilM,2.44,0.06,9.9,0,3.26,0.15);             /* ceiling lining, full length (2.2.0 rear fix) */
   var cabinLightMat=new THREE.MeshStandardMaterial({color:0xfff3cf,
     emissive:0xffdf94,emissiveIntensity:.8,roughness:.4});
-  [-2.6,-1.2,0.2].forEach(function(z){
+  [-2.6,-1.2,0.2,1.6,3.0,4.3].forEach(function(z){
     box(bodyG,cabinLightMat,0.9,0.03,0.16,0,3.22,z);        /* cabin lights */
   });
   var cabinLight=new THREE.PointLight(0xffe6b8,0,10,1.7);
@@ -4216,20 +4580,29 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
   var panelTrim=new THREE.MeshStandardMaterial({color:parseInt(skin.body.slice(1),16),roughness:.8,emissive:0x111111});
   /* lower side panels (left one stops behind the door so the helper shows) */
   var panelX=skin.livery?1.255:1.29; /* keep skin artwork outside */
-  box(bodyG,panelM,0.05,1.32,5.5,panelX,1.32,-1.85);
-  box(bodyG,panelM,0.05,1.32,4.6,-panelX,1.32,-1.45);
-  box(bodyG,panelTrim,0.055,0.14,5.5,1.29,1.92,-1.85);
-  box(bodyG,panelTrim,0.055,0.14,4.6,-1.29,1.92,-1.45);
+  box(bodyG,panelM,0.05,1.32,9.7,panelX,1.32,0.2);
+  box(bodyG,panelM,0.05,1.32,8.75,-panelX,1.32,0.68);
+  box(bodyG,panelTrim,0.055,0.14,9.7,1.29,1.92,0.2);
+  box(bodyG,panelTrim,0.055,0.14,8.75,-1.29,1.92,0.68);
   /* window pillars + rails inside the glass line */
+  var inGlassM=new THREE.MeshStandardMaterial({color:0x9fc4d4,transparent:true,
+    opacity:0.16,roughness:.08,metalness:.2,side:THREE.DoubleSide,depthWrite:false});
   [-1,1].forEach(function(s){
-    for(var pi=0;pi<6;pi++){
+    for(var pi=0;pi<10;pi++){
       box(bodyG,dashTop,0.07,1.12,0.09,s*1.27,2.55,-3.82+pi*0.94);
     }
-    box(bodyG,dashTop,0.07,0.09,5.6,s*1.27,3.1,-1.85);
-    box(bodyG,dashTop,0.07,0.09,5.6,s*1.27,2.0,-1.85);
+    box(bodyG,dashTop,0.07,0.09,9.6,s*1.27,3.1,0.2);
+    box(bodyG,dashTop,0.07,0.09,9.6,s*1.27,2.0,0.2);
+    /* interior glass so looking back/sideways is through windows,
+       not an open hole (exterior band is single-sided) */
+    var inGlass=new THREE.Mesh(new THREE.PlaneGeometry(8.9,1.02),inGlassM);
+    inGlass.rotation.y=s<0?-Math.PI/2:Math.PI/2;
+    inGlass.position.set(s*1.285,2.55,0.45);
+    inGlass.renderOrder=3;
+    bodyG.add(inGlass);
     /* grab rail along the ceiling */
-    var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,5.2,8),M.chrome);
-    rail.rotation.x=Math.PI/2;rail.position.set(s*0.85,3.08,-1.7);bodyG.add(rail);
+    var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,8.6,8),M.chrome);
+    rail.rotation.x=Math.PI/2;rail.position.set(s*0.85,3.08,0.1);bodyG.add(rail);
   });
   /* seats: driver, front passenger, and a row behind for cabin depth */
   var seatM2=new THREE.MeshStandardMaterial({color:0x274435,roughness:.95});
@@ -4246,9 +4619,34 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
   cabSeat(0.72,-2.42,seatM2);
   cabSeat(-0.72,-1.18,seatM3);
   cabSeat(0.72,-1.18,seatM3);
+  /* rear rows: looking back shows a full bus, seats on the floor */
+  [0.08,1.34,2.6,3.86].forEach(function(z,ri){
+    cabSeat(-0.72,z,ri%2?seatM3:seatM2);
+    cabSeat(0.72,z,ri%2?seatM3:seatM2);
+  });
+  /* rear interior wall + rear window: occludes ladder/wheels/road */
+  box(bodyG,panelM,2.44,1.5,0.07,0,1.35,5.02);
+  box(bodyG,ceilM,2.44,0.34,0.07,0,3.12,5.02);
+  box(bodyG,panelTrim,2.44,0.13,0.075,0,2.04,5.02);
+  var rearGlass=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.82),
+    new THREE.MeshStandardMaterial({color:0x2a4556,roughness:.12,metalness:.3,
+      side:THREE.DoubleSide,emissive:0x0c1418}));
+  rearGlass.position.set(0,2.56,5.03);rearGlass.rotation.y=Math.PI;
+  bodyG.add(rearGlass);
+  [-1.02,1.02].forEach(function(x){
+    box(bodyG,dashTop,0.12,0.95,0.08,x,2.56,5.02);});
+  box(bodyG,dashTop,2.16,0.09,0.08,0,3.0,5.02);
+  box(bodyG,dashTop,2.16,0.09,0.08,0,2.12,5.02);
+  /* rear bench across the back */
+  rbox(bodyG,seatM2,2.1,0.16,0.55,0.05,0,1.02,4.62);
+  var rearBenchBack=rbox(bodyG,seatM2,2.1,0.72,0.15,0.05,0,1.44,4.92);
+  rearBenchBack.rotation.x=0.1;
+  box(bodyG,M.darkMetal,1.9,0.34,0.44,0,0.78,4.62);
   /* engine cover hump between the front seats (classic BD bus) */
   rbox(bodyG,dashM,0.72,0.52,1.5,0.09,0,0.88,-3.55);
-  box(bodyG,M.black,2.44,0.06,6.1,0,0.6,-2.05); /* floor, under the driver-view camera */
+  box(bodyG,M.black,2.44,0.06,10.1,0,0.6,0.05); /* floor full length (2.2.0 rear fix) */
+  box(bodyG,new THREE.MeshStandardMaterial({color:0x3a4148,roughness:.95,emissive:0x10131a}),
+    0.62,0.025,9.6,0,0.635,0.1); /* centre aisle strip */
   /* helper hanging at the door, calling passengers */
   var helper=skin.id==='puki'
     ?makePerson(0xe7549a,{variant:'saree',scale:0.94,accent:0xffffff})
@@ -6962,7 +7360,10 @@ window.__bauliState=function(){
     bodyRollDeg:player.userData.bodyGroup
       ?player.userData.bodyGroup.rotation.z*180/Math.PI:0,
     bauliOn:bauli.on,bauliDir:bauli.dir,bauliStrength:bauli.strength,
-    wrongSide:wrongSide,
+    wrongSide:wrongSide,mode:MODE,routeId:currentRouteId,
+    routeTo:currentRoute?currentRoute.to:'',
+    routeCount:Object.keys(ALL_ROUTES).length,
+    districtCount:DISTRICTS.length,
     oncomingN:traffic.filter(function(t){return t.dir===1;}).length,
     reactedN:traffic.filter(function(t){return (t.reacted||0)>0.2;}).length,
     nearestOncoming:(function(){var best=null;
@@ -6978,6 +7379,14 @@ window.__bauliState=function(){
       .sort(function(a,b){return b.roll-a.roll;}).slice(0,3)};
 };
 
+/* test hook: position/bus/camera for automated screenshots */
+window.__dbg={setPos:function(d,x,sp){P.d=d;P.x=x;P.speed=sp;P.heading=0;
+    if(player)player.position.set(x,0,-d);camPos.set(x,6.4,-d+15.5);},
+  setBus:function(id){var sk=SKINS.filter(function(k){return k.id===id;})[0];
+    if(sk)setSkin(sk);},
+  lookBack:function(){setCamMode(2);headYaw=headYawT=2.2;
+    headPitch=headPitchT=-0.05;headDragging=true;headReturnT=999;},
+  cam:function(m){setCamMode(m);headYaw=headYawT=0;headDragging=false;}};
 window.__gfxState=function(){
   var sel=document.querySelector('[data-gfx].sel');
   return {mode:GFX.mode,tier:GFX.tier,prScale:GFX.prScale,
@@ -7102,6 +7511,12 @@ var LANDMARKS=[
 var ROUTE_LL=[[0,90.42,23.73],[2360,90.40,23.88],[2800,90.45,24.02],
  [3660,91.18,23.46],[4260,91.40,23.02],[4860,91.78,22.36],[5440,92.02,21.43]];
 function routeLonLat(d){
+  if((MODE==='route'||(typeof MP!=='undefined'&&MP.wantRoom&&
+      routeById(MP.cfg.route)))&&typeof currentRoute!=='undefined'){
+    var t=clamp((d-2380)/(5440-2380),0,1);
+    return [currentRoute.fromLL[0]+(currentRoute.toLL[0]-currentRoute.fromLL[0])*t,
+            currentRoute.fromLL[1]+(currentRoute.toLL[1]-currentRoute.fromLL[1])*t];
+  }
   if(d<=ROUTE_LL[0][0])return [ROUTE_LL[0][1],ROUTE_LL[0][2]];
   for(var i=0;i<ROUTE_LL.length-1;i++){
     var a=ROUTE_LL[i],b=ROUTE_LL[i+1];
@@ -7116,6 +7531,7 @@ function routeLonLat(d){
 function zoneName(d){
   var surf=surfaceAt(d);
   if(surf)return surf.type==='offroad'?'অফরোড':'গ্রামের রাস্তা';
+  if(MODE==='route')return currentRoute.to+' হাইওয়ে';
   if(d<2480)return 'ঢাকা';
   if(d<TOLL_D)return 'গাজীপুর হাইওয়ে';
   if(d<3660)return 'কুমিল্লা হাইওয়ে';
@@ -7204,7 +7620,7 @@ function drawBDMap(g,W,H,big,noBus){
   });
   /* route */
   var routeDs=MODE==='city'?[60,2360]
-    :MODE==='highway'?[2380,2800,3660,4260,4860,5440]
+    :(MODE==='highway'||MODE==='route')?[2380,2800,3660,4260,4860,5440]
     :[60,2360,2800,3660,4260,4860,5440];
   g.strokeStyle='rgba(255,215,94,.95)';g.lineWidth=big?5:2;g.lineJoin='round';
   g.beginPath();
@@ -7254,7 +7670,7 @@ function drawBDMap(g,W,H,big,noBus){
 var _miniCache=null,_miniKey='';
 function drawMinimap(){
   var c=$('minimap'),g=c.getContext('2d');
-  var key=MODE+'|'+G.stopIdx+'|'+c.width+'x'+c.height;
+  var key=MODE+'|'+currentRouteId+'|'+G.stopIdx+'|'+c.width+'x'+c.height;
   if(key!==_miniKey||!_miniCache){
     _miniKey=key;
     _miniCache=document.createElement('canvas');
@@ -7650,18 +8066,79 @@ function setMode(mode,silent){
     camPos.set(lobbyDisplayX()+9.4,3.95,lobbyDisplayZ()-11.4);
   }
   saveGame();
+  if(mode==='route')applyRouteVisuals(currentRoute);
+  else if(mode==='highway')applyRouteVisuals(ALL_ROUTES['f-cox']);
+  else applyRouteVisuals(null);
   if(!silent)toast(mode==='city'?'ক্যারিয়ার মোড: ঢাকা রুট':mode==='highway'
-    ?'ট্যুর মোড: ঢাকা থেকে কক্সবাজার':'ফ্রি মোড',2200);
+    ?'ট্যুর মোড: ঢাকা থেকে কক্সবাজার':mode==='route'
+    ?'সারা দেশ রুট: '+currentRoute.from+' → '+currentRoute.to+' ('+bn(currentRoute.km)+' কিমি)'
+    :'ফ্রি মোড',2200);
 }
 document.querySelectorAll('[data-mode]').forEach(function(b){
-  b.addEventListener('click',function(){initAudio();setMode(b.getAttribute('data-mode'));});
+  b.addEventListener('click',function(){
+    initAudio();
+    var m=b.getAttribute('data-mode');
+    setMode(m);
+    if(m==='route')setLobbySection('route'); /* pick the place */
+  });
 });
+/* 2.2.0: choose a place (featured route or any of 64 districts) */
+function selectRoute(id,silent){
+  var r=routeById(id);if(!r)return false;
+  currentRouteId=id;currentRoute=r;
+  ROUTES.route=buildRouteEntry(r);
+  var sub=$('routeModeSub');
+  if(sub)sub.textContent=r.from+' → '+r.to+' · '+bn(r.km)+' কিমি';
+  document.querySelectorAll('[data-routeid]').forEach(function(b){
+    b.classList.toggle('sel',b.getAttribute('data-routeid')===id);
+  });
+  if(typeof mpSyncCfgUI==='function')mpSyncCfgUI();
+  if(MODE==='route')setMode('route',silent);
+  else{applyRouteVisuals(MODE==='highway'?ALL_ROUTES['f-cox']:null);
+    refreshLobbySummary();}
+  saveGame();
+  return true;
+}
+function routeBtnHTML(r,dist){
+  var ti=THEME_INFO[r.theme]||THEME_INFO.field;
+  return '<button class="routeBtn'+(r.id===currentRouteId?' sel':'')+
+    '" data-routeid="'+r.id+'"><span class="rn">'+ti.icon+' '+
+    (dist?r.to:r.from+' → '+r.to)+'</span><span class="rm">'+
+    bn(r.km)+' কিমি · ভাড়া ৳'+bn(routeFareFor(r.km))+'/জন · '+
+    ti.label+'</span></button>';
+}
+(function buildRoutePicker(){
+  var el=$('routePicker');if(!el)return;
+  var html='<div class="routePickHead">⭐ বড় রুট</div><div class="routeGrid">';
+  FEATURED_ROUTES.forEach(function(fr){
+    html+=routeBtnHTML(ALL_ROUTES[fr[0]],false);});
+  html+='</div>';
+  ROUTE_DIVS.forEach(function(dv,di){
+    html+='<div class="routePickHead">'+dv[1]+' '+dv[0]+' বিভাগ</div>'+
+      '<div class="routeGrid dist">';
+    DISTRICTS.forEach(function(d,i){
+      if(d[1]===di)html+=routeBtnHTML(ALL_ROUTES['d'+i],true);});
+    html+='</div>';
+  });
+  el.innerHTML=html;
+  el.querySelectorAll('[data-routeid]').forEach(function(b){
+    b.addEventListener('click',function(){
+      initAudio();
+      if(selectRoute(b.getAttribute('data-routeid'),true)){
+        if(MODE!=='route')setMode('route');
+        toast('রুট: '+currentRoute.from+' → '+currentRoute.to+
+          ' · '+bn(currentRoute.km)+' কিমি — হোমে গিয়ে খেলো চাপো ▶',2800);
+      }
+    });
+  });
+})();
 
 var skinsEl=$('skins');
 function refreshLobbySummary(){
   var el=$('lobbySummary');if(!el)return;
-  var modeName={city:'ক্যারিয়ার মোড',highway:'ট্যুর মোড',free:'ফ্রি মোড'}[MODE]||'';
-  var routeName={city:'ঢাকা রুট',highway:'ঢাকা → কক্সবাজার',free:'নিজের মতো ঘোরো'}[MODE]||'';
+  var modeName={city:'ক্যারিয়ার মোড',highway:'ট্যুর মোড',free:'ফ্রি মোড',route:'সারা দেশ রুট'}[MODE]||'';
+  var routeName=MODE==='route'?(currentRoute.from+' → '+currentRoute.to)
+    :{city:'ঢাকা রুট',highway:'ঢাকা → কক্সবাজার',free:'নিজের মতো ঘোরো'}[MODE]||'';
   var timeName={day:'দিন',evening:'সন্ধ্যা',night:'রাত',cycle:'চলমান সময়'}[timeMode]||'';
   var wxName={sunny:'রোদ',cloudy:'মেঘলা',rain:'বৃষ্টি',fog:'কুয়াশা'}[weather]||'';
   el.textContent=playerSkin.name+' · '+modeName+' · '+timeName+' · '+wxName;
@@ -8852,7 +9329,7 @@ function step(dt){
    race / ready. Only name, bus, position, room settings and quick
    chat are shared. Bus stops are OFF by default: friends are here
    to have fun, not to work a route. */
-MP_VER=2;
+MP_VER=3;
 function mpDefaultCfg(){
   return {name:'বন্ধুদের রুম',max:4,mode:'free',route:'dhaka',
     time:'day',wx:'sunny',traffic:'low',stops:0,collide:1,pw:''};
@@ -8905,7 +9382,8 @@ function mpSanitizeCfg(c){
   d.name=String(c.name||d.name).slice(0,24)||d.name;
   d.max=[2,4,6,8].indexOf(+c.max)>=0?+c.max:4;
   d.mode=c.mode==='race'?'race':'free';
-  d.route=c.route==='cox'?'cox':'dhaka';
+  d.route=(c.route==='cox'||c.route==='dhaka')?c.route:
+    ((typeof routeById==='function'&&routeById(c.route))?c.route:'dhaka');
   d.time=['day','evening','night','cycle'].indexOf(c.time)>=0?c.time:'day';
   d.wx=['sunny','cloudy','rain','fog'].indexOf(c.wx)>=0?c.wx:'sunny';
   d.traffic=['none','low','high'].indexOf(c.traffic)>=0?c.traffic:'low';
@@ -8916,7 +9394,8 @@ function mpSanitizeCfg(c){
 function mpCfgSummary(c){
   c=mpSanitizeCfg(c);
   return (c.mode==='race'?'🏁 রেস':'🎉 ফ্রি ড্রাইভ')+' · '
-    +(c.route==='cox'?'ঢাকা–কক্সবাজার':'ঢাকা')
+    +((typeof routeNameOf==='function')?routeNameOf(c.route)
+      :(c.route==='cox'?'ঢাকা–কক্সবাজার':'ঢাকা'))
     +' · '+({day:'দিন',evening:'সন্ধ্যা',night:'রাত',cycle:'চলমান সময়'})[c.time]
     +' · '+({sunny:'রোদ',cloudy:'মেঘলা',rain:'বৃষ্টি',fog:'কুয়াশা'})[c.wx]
     +' · ট্রাফিক '+({none:'নেই',low:'কম',high:'বেশি'})[c.traffic]
@@ -9137,6 +9616,12 @@ function mpApplyCfg(cfg,fromHost){
   if(weather==='fog'&&timeMode==='day')tod=7.1;
   if(typeof refreshEnvUI==='function')refreshEnvUI();
   if(typeof applyEnvironment==='function')applyEnvironment(0.016);
+  if(typeof routeById==='function'&&routeById(MP.cfg.route)){
+    selectRoute(MP.cfg.route,true);
+  }else if(typeof applyRouteVisuals==='function'){
+    applyRouteVisuals(MP.cfg.route==='cox'&&typeof ALL_ROUTES!=='undefined'
+      ?ALL_ROUTES['f-cox']:null);
+  }
   document.body.classList.toggle('mpNoStops',mpStopsOff());
   if(typeof stopGroups!=='undefined')stopGroups.forEach(function(sg){
     sg.people.forEach(function(p){p.visible=!mpStopsOff();});
@@ -9158,9 +9643,9 @@ function mpRestoreEnv(){
 }
 /* ---- race ---- */
 function mpCheckpoints(){
-  return MP.cfg.route==='cox'
-    ?[980,1900,2800,3660,4260,4860,5440]
-    :[520,980,1440,1900,2360];
+  if(MP.cfg.route==='cox')return [980,1900,2800,3660,4260,4860,5440];
+  if(MP.cfg.route==='dhaka')return [520,980,1440,1900,2360];
+  return [2800,3660,4260,4860,5440]; /* সারা দেশ রুট stops */
 }
 function mpFinishD(){
   var cps=mpCheckpoints();return cps[cps.length-1];
@@ -9189,6 +9674,7 @@ function mpOnMsg(m){
     if(m.to===MP.id){
       var why=m.why==='pw'?'পাসওয়ার্ড মেলেনি — হোস্টের দেওয়া ঠিক পাসওয়ার্ডটা বসিয়ে আবার ঢোকো।'
         :m.why==='full'?'রুম ভরে গেছে — হোস্টকে বলো খেলোয়াড়ের সংখ্যা বাড়াতে।'
+        :m.why==='oldroute'?'এই রুমের রুটটা নতুন সংস্করণের — লবিতে গিয়ে গেমটা আপডেট করে (নতুন APK লাগবে না) তারপর আবার ঢোকো।'
         :'হোস্ট তোমাকে রুম থেকে সরিয়ে দিয়েছে।';
       mpLeaveRoom(true);
       mpStatus(why);
@@ -9270,6 +9756,15 @@ function mpOnMsg(m){
       MP.oldHostWarned=true;
       mpStatus('হোস্ট পুরনো সংস্করণে (1.8) আছে — কাস্টম সেটিংস/রেডি/রেস পাওয়া যাবে না। তাকে 1.9 আপডেট করতে বলো। আপাতত ফ্রি ড্রাইভে খেলা যাবে।');
     }
+  }
+  /* host gatekeeping: old version on a new-place route first —
+     a 2.1.x guest would silently load Dhaka and desync, so send
+     them to the lobby OTA update with a clear message instead */
+  if(MP.isHost&&peer.ver<3&&MP.cfg.route!=='dhaka'&&MP.cfg.route!=='cox'){
+    mpPublish({t:'kick',id:MP.id,to:m.id,why:'oldroute'});
+    mpRemovePeer(m.id,false);
+    mpStatus(name+' পুরনো সংস্করণে আছে — তাকে লবি থেকে আপডেট করতে বলা হয়েছে।');
+    return;
   }
   /* host gatekeeping: password + room size */
   if(MP.isHost&&peer.ver>=2){
@@ -9619,7 +10114,7 @@ function mpHudInfo(){
   }
   if(mpStopsOff())
     return {dist:bn(Math.max(0,Math.round(P.d))),
-      prog:clamp(P.d/(MP.cfg.route==='cox'?5560:2480)*100,0,100)};
+      prog:clamp(P.d/(MP.cfg.route==='dhaka'?2480:5560)*100,0,100)};
   return null;
 }
 function mpDrawMinimapPeers(g,ox,oy,scale,lon0,lat1,cosLat){
@@ -9725,7 +10220,7 @@ function mpRefreshUI(){
 var MP_CFG_OPTS=[
   ['max','সর্বোচ্চ খেলোয়াড়',[[2,'২ জন'],[4,'৪ জন'],[6,'৬ জন'],[8,'৮ জন']]],
   ['mode','মোড',[['free','🎉 ফ্রি ড্রাইভ'],['race','🏁 রেস']]],
-  ['route','রুট',[['dhaka','ঢাকা'],['cox','ঢাকা–কক্সবাজার']]],
+  ['route','জায়গা / রুট',[['dhaka','ঢাকা'],['cox','ঢাকা–কক্সবাজার']]],
   ['time','সময়',[['day','দিন'],['evening','সন্ধ্যা'],['night','রাত'],['cycle','চলমান']]],
   ['wx','আবহাওয়া',[['sunny','রোদ'],['cloudy','মেঘলা'],['rain','বৃষ্টি'],['fog','কুয়াশা']]],
   ['traffic','ট্রাফিক',[['none','নেই'],['low','কম'],['high','বেশি']]],
@@ -9738,6 +10233,47 @@ function mpBuildCfgUI(wrapId){
     var lbl=document.createElement('div');
     lbl.className='skinLbl';lbl.textContent=row[1];
     wrap.appendChild(lbl);
+    if(row[0]==='route'&&typeof ALL_ROUTES!=='undefined'){
+      var sel=document.createElement('select');
+      sel.className='mpRouteSel';
+      sel.setAttribute('data-mproute','1');
+      var oh='<option value="dhaka">🏙️ ঢাকা (শহর)</option>'+
+        '<option value="cox">🏖️ ঢাকা–কক্সবাজার</option>'+
+        '<optgroup label="⭐ বড় রুট">';
+      FEATURED_ROUTES.forEach(function(fr){
+        var r=ALL_ROUTES[fr[0]];
+        oh+='<option value="'+r.id+'">'+(THEME_INFO[r.theme]||{}).icon+
+          ' '+r.from+' → '+r.to+' ('+bn(r.km)+' কিমি)</option>';});
+      oh+='</optgroup>';
+      ROUTE_DIVS.forEach(function(dv,di){
+        oh+='<optgroup label="'+dv[1]+' '+dv[0]+' বিভাগের জেলা">';
+        DISTRICTS.forEach(function(d,i){
+          if(d[1]===di)oh+='<option value="d'+i+'">ঢাকা → '+d[0]+
+            ' ('+bn(Math.max(d[2],12))+' কিমি)</option>';});
+        oh+='</optgroup>';});
+      sel.innerHTML=oh;
+      sel.value=MP.cfg.route;
+      sel.addEventListener('change',function(){
+        initAudio();
+        if(MP.wantRoom&&!MP.isHost){
+          toast('জায়গা শুধু হোস্ট বাছতে পারে 👑',2200);
+          sel.value=MP.cfg.route;return;
+        }
+        MP.cfg.route=sel.value;
+        MP.cfg=mpSanitizeCfg(MP.cfg);
+        if(MP.wantRoom&&MP.isHost){
+          mpApplyCfg(MP.cfg,false);mpPublishState();
+          mpStatus('জায়গা বদলেছে: '+routeNameOf(MP.cfg.route)+
+            ' — সবার কাছে গেছে ✓');
+        }else{
+          if(routeById(MP.cfg.route))selectRoute(MP.cfg.route,true);
+          mpSyncCfgUI();
+        }
+        mpRefreshUI();
+      });
+      wrap.appendChild(sel);
+      return;
+    }
     var seg=document.createElement('div');
     seg.className='seg mpSeg';
     seg.style.gridTemplateColumns='repeat('+row[2].length+',1fr)';
@@ -9775,6 +10311,10 @@ function mpBuildCfgUI(wrapId){
   });
 }
 function mpSyncCfgUI(){
+  document.querySelectorAll('[data-mproute]').forEach(function(sel){
+    if(sel.value!==MP.cfg.route)sel.value=MP.cfg.route;
+    sel.disabled=!!(MP.wantRoom&&!MP.isHost);
+  });
   document.querySelectorAll('[data-mpcfg]').forEach(function(b){
     var key=b.getAttribute('data-mpcfg');
     b.classList.toggle('sel',
@@ -9847,8 +10387,14 @@ function mpBeginDrive(m){
   mpReadName();
   MP.started=true;MP.raceCp=0;MP.raceFin=0;MP.finShown=false;
   var pod=$('mpPodium');if(pod)pod.classList.add('hidden');
-  setMode('free',true); /* one shared road for everyone */
-  if(MP.cfg.route==='dhaka')ROUTE_END=2480;
+  var mpPlace=(typeof routeById==='function')?routeById(MP.cfg.route):null;
+  if(mpPlace){
+    selectRoute(MP.cfg.route,true);
+    setMode('route',true); /* everyone on the host's chosen place */
+  }else{
+    setMode('free',true); /* one shared road for everyone */
+    if(MP.cfg.route==='dhaka')ROUTE_END=2480;
+  }
   var startAt=(m&&m.startAt)||Date.now();
   MP.lockUntil=startAt;
   MP.raceStartT=startAt;
@@ -9860,15 +10406,18 @@ function mpBeginDrive(m){
   var slot=(m&&m.slots&&m.slots[MP.id]!=null)?m.slots[MP.id]
     :(parseInt(MP.id.slice(0,2),16)%8);
   var lanes=[-6.15,-3.35];
-  P.x=lanes[slot%2];P.d=Math.floor(slot/2)*12.5;
+  P.x=lanes[slot%2];
+  P.d=(mpPlace?2380:0)+Math.floor(slot/2)*12.5;
   P.speed=0;P.heading=0;
   player.position.set(P.x,0,-P.d);
   camPos.set(P.x,6.4,-P.d+15.5);
   if(typeof spawnTraffic==='function')spawnTraffic();
   mpCountdown(startAt);
   mpBubble(MP.cfg.mode==='race'
-    ?'🏁 রেস — '+(MP.cfg.route==='cox'?'কক্সবাজার':'উত্তরা')+' পর্যন্ত!'
-    :'🎉 ফ্রি ড্রাইভ — বন্ধুদের সঙ্গে মজা করো!');
+    ?'🏁 রেস — '+(mpPlace?mpPlace.to
+      :(MP.cfg.route==='cox'?'কক্সবাজার':'উত্তরা'))+' পর্যন্ত!'
+    :'🎉 '+(mpPlace?mpPlace.from+' → '+mpPlace.to+' · ':'')+
+      'ফ্রি ড্রাইভ — বন্ধুদের সঙ্গে মজা করো!');
   MP.pubAcc=9;mpPublishState();
   mpRefreshChip();
 }
@@ -9925,6 +10474,8 @@ function mpLeaveRoom(silent){
 }
 function mpShareText(){
   return 'ঢাকা বাস ড্রাইভার — কাস্টম রুম «'+MP.cfg.name+'»\n'
+    +'জায়গা: '+((typeof routeNameOf==='function')
+      ?routeNameOf(MP.cfg.route):'ঢাকা')+'\n'
     +'রুম কোড: '+MP.code
     +(MP.sharePw?'\nপাসওয়ার্ড: '+MP.sharePw:'')
     +'\nগেমে মাল্টিপ্লেয়ার → কোড বসিয়ে ঢোকো, তারপর রেডি চাপো!';
@@ -10466,7 +11017,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.1.4';
+var GAME_VER='2.2.0';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
@@ -11161,6 +11712,8 @@ function applySavedSettings(){
     if(SAVED.skinId)for(var i=0;i<SKINS.length;i++)
       if(SKINS[i].id===SAVED.skinId&&ownedSkins[SKINS[i].id]){
         setSkin(SKINS[i]);break;}
+    if(SAVED.routeId&&routeById(SAVED.routeId))
+      selectRoute(SAVED.routeId,true);
     if(SAVED.mode&&ROUTES[SAVED.mode])setMode(SAVED.mode,true);
     if(['sunny','cloudy','rain','fog'].indexOf(SAVED.weather)>=0)
       setWeather(SAVED.weather,true);
