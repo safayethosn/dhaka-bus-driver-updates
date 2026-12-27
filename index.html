@@ -1999,7 +1999,9 @@ function busBackTexture(skin){
 /* texture cache: BUSSID reuses its atlases; we reuse painted skins */
 var _skinTexCache={};
 function _memoSkinTex(name,fn){return function(skin,side){
-  var k=name+':'+(skin&&skin.id)+':'+(side||'');
+  var k=name+':'+(skin&&skin.id)+':'+((skin&&skin.livery)||'none')
+    +':'+(skin&&skin.body)+':'+(skin&&skin.stripe)+':'+(skin&&skin.accent)
+    +':'+(side||''); /* 2.1.4: livery/colours in key — else skin never changes */
   if(!_skinTexCache[k])_skinTexCache[k]=fn(skin,side);
   return _skinTexCache[k];};}
 busSideTexture=_memoSkinTex('side',busSideTexture);
@@ -10464,7 +10466,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.1.3';
+var GAME_VER='2.1.4';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
