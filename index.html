@@ -2451,14 +2451,14 @@ var ROAD_W=18;
 
   /* median divider with plants */
   var medMat=new THREE.MeshStandardMaterial({map:kerbTexture(),roughness:.9});
-  var med=new THREE.Mesh(new THREE.BoxGeometry(1.1,.55,ROUTE_END+240),medMat);
-  med.position.set(0,.27,-ROUTE_END/2+60);med.receiveShadow=true;scene.add(med);
+  var med=new THREE.Mesh(new THREE.BoxGeometry(0.95,.18,ROUTE_END+240),medMat); /* 2.1.3: low mountable divider, crossable like real BD roads */
+  med.position.set(0,.09,-ROUTE_END/2+60);med.receiveShadow=true;scene.add(med);
   var bushGeo=new THREE.SphereGeometry(.62,8,6);
   var bushMat=new THREE.MeshStandardMaterial({color:0x2e8b4a,roughness:1,flatShading:true});
   var bushes=new THREE.InstancedMesh(bushGeo,bushMat,Math.floor(ROUTE_END/9));
   var m4=new THREE.Matrix4();
   for(var i=0;i<bushes.count;i++){
-    m4.makeScale(1,.75,1.5);m4.setPosition(rand(-.15,.15),.78,-i*9+40);
+    m4.makeScale(0.8,.42,1.2);m4.setPosition(rand(-.15,.15),.30,-i*9+40); /* low shrubs the bus can brush over */
     bushes.setMatrixAt(i,m4);
   }
   scene.add(bushes);
@@ -2902,8 +2902,8 @@ var ROAD_W=18;
   for(var se=0;se<segEdges.length;se+=2){
     var s0=segEdges[se],s1=segEdges[se+1],sLen=s1-s0;
     if(sLen<4)continue;
-    var med=new THREE.Mesh(new THREE.BoxGeometry(1.1,.55,sLen),medMat);
-    med.position.set(0,.27,-(s0+s1)/2);scene.add(med);
+    var med=new THREE.Mesh(new THREE.BoxGeometry(0.95,.18,sLen),medMat); /* 2.1.3: low mountable divider */
+    med.position.set(0,.09,-(s0+s1)/2);scene.add(med);
     [-1,1].forEach(function(sd){
       var rail=new THREE.Mesh(new THREE.BoxGeometry(.09,.34,sLen),railMat);
       rail.position.set(sd*(ROAD_W/2+2.35),.72,-(s0+s1)/2);scene.add(rail);
@@ -2916,7 +2916,7 @@ var ROAD_W=18;
   for(var i=0;i<nb;i++){
     var bd2=HW0+i*11;
     if(surfaceAt(bd2))setInst(bushes,i,0,-4,-bd2,0,0.001,0.001,0.001);
-    else setInst(bushes,i,rand(-.15,.15),.78,-bd2,0,1,.75,1.5);
+    else setInst(bushes,i,rand(-.15,.15),.30,-bd2,0,0.8,.42,1.2);
   }
   bushes.frustumCulled=false;scene.add(bushes);
   /* guardrail posts in 420 m chunks */
@@ -5816,11 +5816,13 @@ function spawnTraffic(){
   var base=(typeof P!=='undefined'&&P)?P.d:routeStartD;
   var d=Math.max(routeStartD+40,base+55);
   var limit=Math.min(ROUTE_END+60,base+(GFX.tier==='low'?420:GFX.tier==='med'?560:700));
+  var sinceOncoming=0; /* 2.1.3: guarantee oncoming traffic */
   while(d<limit){
     var spec=pickTrafficSpec(d);
     var kind=spec[0],len=spec[2],wid=spec[3],spd=trafficSpeed(spec,d),
         mass=spec[6],small=spec[7];
-    var sameDir=Math.random()<.68;
+    var sameDir=sinceOncoming<2&&Math.random()<.68;
+    sinceOncoming=sameDir?sinceOncoming+1:0; /* never 3 same-dir in a row: the opposite lane always has traffic coming */
     var lane;
     if(sameDir){
       lane=small?pick([-6.7,-6.7,-6.7,-5.2,-3.6]):pick([-3.4,-3.4,-6.3,-5.0]);
@@ -6715,6 +6717,9 @@ var state='menu'; /* menu | playing | boarding | finished */
 var P={d:0,x:-6.4,speed:0,heading:0,vLat:0,steer:0,gear:1,rpm:750,shiftT:0,
   accel:0,latAccel:0,slip:0,pitch:0,pitchVel:0,roll:0,rollVel:0,heave:0,heaveVel:0};
 var G={taka:0,pax:0,time:0,stopIdx:0,crashes:0,missed:0,shake:0,crashCool:0,scrapeCool:0,camMode:0,boardT:0,boardCount:0,shifter:'D',boardStop:null,banked:false};
+/* 2.1.3 opposite-lane driving: wrongSide = bus centre is over
+   the divider (x>0.6) facing oncoming traffic */
+var wrongSide=false,dividerCool=0,oncomingHornCool=0;
 /* 360 orbit camera state (mode 4): azimuth/elevation/distance + targets */
 var orbitAz=0.6,orbitEl=0.42,orbitDist=16,orbitAzT=0.6,orbitElT=0.42,orbitDistT=16;
 /* driver-view head: drag to turn your neck and look around (mirrors,
@@ -6955,6 +6960,16 @@ window.__bauliState=function(){
     bodyRollDeg:player.userData.bodyGroup
       ?player.userData.bodyGroup.rotation.z*180/Math.PI:0,
     bauliOn:bauli.on,bauliDir:bauli.dir,bauliStrength:bauli.strength,
+    wrongSide:wrongSide,
+    oncomingN:traffic.filter(function(t){return t.dir===1;}).length,
+    reactedN:traffic.filter(function(t){return (t.reacted||0)>0.2;}).length,
+    nearestOncoming:(function(){var best=null;
+      traffic.forEach(function(t){if(t.dir!==1)return;
+        var g=t.d-P.d;if(g>-20&&(best===null||g<best.gap))
+          best={gap:Math.round(g*10)/10,lane:Math.round((t.lane+t.offsetX)*100)/100,
+            kind:t.kind,speed:Math.round(t.speed*36)/10,
+            reacted:Math.round((t.reacted||0)*100)/100};});
+      return best;})(),
     cool:bauli.cool,gas:keys.gas,shifter:G.shifter,camMode:G.camMode,
     version:(typeof GAME_VER!=='undefined'?GAME_VER:''),
     topRollSpecs:SKINS.map(function(b){return {name:b.name,roll:b.roll};})
@@ -8244,6 +8259,7 @@ function step(dt){
 
     /* --- integrate position along heading + lateral slide --- */
     var sinH=Math.sin(P.heading),cosH=Math.cos(P.heading);
+    var prevX=P.x;
     P.x+=(v*sinH+P.vLat*cosH)*dt;
     var prevD=P.d;
     P.d=clamp(P.d+(v*cosH-P.vLat*sinH)*dt,routeStartD-6,ROUTE_END+40);
@@ -8256,12 +8272,39 @@ function step(dt){
       if(Math.abs(v)>3&&G.scrapeCool<=0){G.scrapeCool=2.5;G.shake=reduced?0:Math.max(G.shake,0.3);
         scrapeSound();toast('ফুটপাতে ঘষা লাগলো! সাবধানে',1500);}
     }
-    if(P.x>-1.82){
-      P.x=-1.82;
-      if(P.vLat>0)P.vLat*=-0.3;
-      if(P.heading>0)P.speed*=1-0.65*dt;P.heading=Math.min(P.heading,0.04);
-      if(Math.abs(v)>3&&G.scrapeCool<=0){G.scrapeCool=2.5;G.shake=reduced?0:Math.max(G.shake,0.35);
-        scrapeSound();toast('ডিভাইডারে ঘষা! বাম দিকের রাস্তায় থাকো',1700);}
+    /* 2.1.3: the divider is crossable — Bangladeshi wrong-side
+       overtake. No clamp at the median any more: the bus mounts
+       the low divider with a bump/scrape, drives the opposite
+       lanes facing oncoming traffic, and can steer back. Only
+       the far footpath/guardrail edge (x=+7.55) bounds the road,
+       mirroring the left kerb. Self-centring only straightens
+       heading; it never pulls the bus back to its own side. */
+    dividerCool=Math.max(0,dividerCool-dt);
+    oncomingHornCool=Math.max(0,oncomingHornCool-dt);
+    if(!surfaceAt(P.d)&&dividerCool<=0&&Math.abs(v)>1.5&&
+       ((prevX<0&&P.x>=0)||(prevX>0&&P.x<=0))){
+      dividerCool=1.2;
+      P.heaveVel+=clamp(Math.abs(v)*0.055,0.3,0.95);   /* mount bump */
+      P.rollVel+=(P.x>prevX?-1:1)*clamp(Math.abs(v)*0.012,0.06,0.2);
+      P.speed*=0.985;
+      if(!reduced)G.shake=Math.max(G.shake,0.16);
+      clunkSound(0.14);scrapeSound();
+    }
+    if(!wrongSide&&P.x>0.6){
+      wrongSide=true;
+      /* helper shouts the warning (voice only, no subtitle;
+         Puki's line keeps the "আফা" address) */
+      if(state==='playing'&&Math.abs(v)>2&&helperSay('scrape',true))
+        helperCoolDown('scrape',16);
+    }else if(wrongSide&&P.x<-0.6){
+      wrongSide=false;
+    }
+    if(P.x>7.55){
+      P.x=7.55;
+      if(P.vLat>0)P.vLat*=-0.25;
+      if(P.heading>0)P.speed*=1-0.55*dt;P.heading=Math.min(P.heading,0.04);
+      if(Math.abs(v)>3&&G.scrapeCool<=0){G.scrapeCool=2.5;G.shake=reduced?0:Math.max(G.shake,0.3);
+        scrapeSound();toast('ফুটপাতে ঘষা লাগলো! সাবধানে',1500);}
     }
 
     /* --- toll plaza --- */
@@ -8378,6 +8421,8 @@ function step(dt){
   roughAmt=0;
   if(state==='playing'||state==='boarding'){
     bump=Math.sin(P.d*2.05)*Math.sin(P.d*0.37+1.3)*0.016*speedF;
+    if(Math.abs(P.x)<1.35&&!surfaceAt(P.d))
+      bump+=0.085*(1-Math.abs(P.x)/1.35)*speedF; /* riding over the low divider */
     for(var ci=0;ci<CROSS_D.length;ci++){
       var bd=P.d-CROSS_D[ci];
       if(Math.abs(bd)<2.2)bump+=0.1*Math.exp(-(bd*bd)/0.7)*speedF; /* speed breaker */
@@ -8469,6 +8514,22 @@ function step(dt){
     if(t.dir===-1&&t.d>2550){ /* queue at the toll plaza */
       var toToll=TOLL_D-t.d;
       if(toToll>0&&toToll<42)sp=Math.min(sp,2.2+toToll*0.22);
+    }
+    /* 2.1.3: oncoming driver finds the bus in his lane — swerve
+       toward his edge, brake as the gap closes, honk. Playable,
+       but the wrong side stays risky. */
+    if(t.dir===1&&state==='playing'&&P.x>0.4){
+      var oGap=t.d-P.d;                 /* ahead of us, approaching */
+      var oLat=(t.lane+t.offsetX)-P.x;
+      if(oGap>6&&oGap<85&&Math.abs(oLat)<2.6){
+        t.scared=Math.max(t.scared,1.6);
+        t.targetLane=clamp(t.lane+(oLat<0?-2.9:2.9),1.7,6.8);
+        sp=Math.min(sp,Math.max(0,(oGap-14)*0.28));  /* brake */
+        t.reacted=(t.reacted||0)+dt;
+        if(oGap<55&&oncomingHornCool<=0){
+          oncomingHornCool=2.8;distantHorn();
+        }
+      }
     }
     if(t.dir===-1&&state!=='menu'){
       var gap=P.d-t.d;
@@ -8565,6 +8626,10 @@ function step(dt){
         t.yawVel+=(dx<0?-1:1)*impact*trafficShare*0.16;
         t.rollVel+=(dx<0?-1:1)*impact*trafficShare*0.22;
         P.speed-=rel*playerShare*1.55;
+        if(t.dir===1){ /* head-on: even a car knocks real speed off */
+          P.speed*=1-clamp(t.mass/9000,0.18,0.6);
+          if(P.speed<0)P.speed=0;
+        }
         P.d-=Math.sign(dz)*penZ*0.55;
         t.d+=Math.sign(dz)*penZ*0.45;
       }else{ /* side swipe */
@@ -9335,7 +9400,7 @@ function mpApplyBump(m){
   /* sender's normal points from this bus toward the sender, so
      this bus is shoved the opposite way */
   var push=Math.min(0.28,imp*0.025);
-  P.x=clamp(P.x-nx*push,-7.55,-1.82);
+  P.x=clamp(P.x-nx*push,-7.55,7.55); /* 2.1.3: opposite lane too */
   P.d-=nd*push;
   var v=mpBusVel(P.speed,P.vLat,P.heading);
   mpSetBusVel(v.x-nx*imp*0.18,v.d-nd*imp*0.18);
@@ -9372,7 +9437,7 @@ function mpResolvePeerCollision(peer,dt){
   /* positional push-out, capped per step so a laggy peer snapping
      into us resolves over a few frames instead of teleporting */
   var corr=Math.min(best.overlap+0.015,Math.max(0.1,dt*9));
-  P.x=clamp(P.x+nx*corr,-7.55,-1.82);
+  P.x=clamp(P.x+nx*corr,-7.55,7.55); /* 2.1.3: opposite lane too */
   P.d+=nd*corr;
   var v=mpBusVel(P.speed,P.vLat,P.heading);
   var fv=mpBusVel(peer.sp,peer.vl,peer.ch);
@@ -10399,7 +10464,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.1.2';
+var GAME_VER='2.1.3';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
