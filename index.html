@@ -667,8 +667,22 @@
   .lobbyMapWrap{display:flex;gap:10px;align-items:flex-start}
   #lobbyMapCanvas{height:min(52dvh,340px);width:auto;max-width:62%}
   .lobbyMapSide{flex:1;min-width:0}
+  /* 2.3.2: old bottom tab bar removed (Safayet: "লবির নিচের দিকে
+     কিছু রয়ে গেছে") — left icon rail already has every section */
+  .lobbyNav{display:none!important}
+  .lobbyShell{--lobbyNavH:0px}
+  .lobbyRail{bottom:0}
+  .lobbyBottom{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .lobbyPanel{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #lobbyStage{bottom:76px}
+  .lobbyShell:not([data-section="home"]) #lobbyStage{bottom:0}
+  .lobbyRail>*:nth-child(n+4){display:flex}
+  .lobbyRail .lobbyMenuHead,.lobbyRail .lobbyRailFoot{display:none!important}
+  .lobbyRail .mode,.lobbyNavBtn,#modes .mode{height:36px;min-height:36px;padding:3px 12px 3px 10px}
+  .lobbyRail .mode+.mode,.lobbyRail .lobbyNavBtn+.lobbyNavBtn,.lobbyRail #modes+.lobbyNavBtn{margin-top:2px}
+  .lobbyRail{padding-top:5px;overflow:hidden}
   @media (orientation:landscape) and (max-height:520px){
-    .lobbyRail .mode,.lobbyNavBtn{min-height:34px;padding:3px 10px 3px 8px}
+    .lobbyRail .mode,.lobbyNavBtn,#modes .mode{height:30px;min-height:30px;padding:2px 10px 2px 8px}
     .lobbyRail .mode .mt,.lobbyNavBtn .mt{font-size:14px}
     .lobbyMenuIcon{width:26px;height:26px;flex-basis:26px}
     .routeBtn{min-height:30px;padding:4px 5px}
@@ -1033,7 +1047,7 @@
     <div class="gfxNote" style="margin-bottom:10px">আসল আকারের বাংলাদেশ — ৮টি বিভাগ, ভোলা-হাতিয়া-সন্দ্বীপ-সেন্টমার্টিনসহ সব দ্বীপ, ★ চিহ্নে বিখ্যাত জায়গাগুলো ঠিক তাদের আসল অবস্থানে, আর লাল বিন্দুটা তোমার বাস।</div>
     <canvas id="bigMap" width="720" height="800"></canvas>
     <div class="divChips" id="divChips"></div>
-    <div class="skinLbl">📍 কোথায় যাবে? (নীল লাইন পথ দেখাবে)</div>
+    <div class="skinLbl">📍 কোথায় যাবে? (ম্যাপে নীল লাইন পথ দেখাবে)</div>
     <div id="destPicker" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px"></div>
     <button class="bigBtn" id="closeMapBtn">খেলায় ফিরো</button>
   </div>
@@ -2748,11 +2762,11 @@ var ROAD_W=18;
    যায়"): tangent extrapolation lifted the ground BEHIND the bus
    up to 7 m over it on the ramp; now the ground behind stays
    below the deck and the bus rides the ramp surface. */
-function roadCurveX(d){return 25*Math.sin(d*0.006+0.9)+14*Math.sin(d*0.0135+1.7)+6*Math.sin(d*0.028+0.6);}
-function roadCurveSlope(d){return 25*0.006*Math.cos(d*0.006+0.9)+14*0.0135*Math.cos(d*0.0135+1.7)+6*0.028*Math.cos(d*0.028+0.6);}
-function roadCurveKappa(d){return -(25*0.006*0.006*Math.sin(d*0.006+0.9)+14*0.0135*0.0135*Math.sin(d*0.0135+1.7)+6*0.028*0.028*Math.sin(d*0.028+0.6));}
+function roadCurveX(d){return 10*Math.sin(d*0.005+0.9)+5*Math.sin(d*0.011+1.7)+2*Math.sin(d*0.022+0.6);}
+function roadCurveSlope(d){return 10*0.005*Math.cos(d*0.005+0.9)+5*0.011*Math.cos(d*0.011+1.7)+2*0.022*Math.cos(d*0.022+0.6);}
+function roadCurveKappa(d){return -(10*0.005*0.005*Math.sin(d*0.005+0.9)+5*0.011*0.011*Math.sin(d*0.011+1.7)+2*0.022*0.022*Math.sin(d*0.022+0.6));}
 function roadYawAt(d){return Math.atan(roadCurveSlope(d));}
-function roadHillY(d){return 4*Math.sin(d*0.003+2)+2*Math.sin(d*0.008+0.4)+(typeof flyoverY==='function'?flyoverY(d):0);}
+function roadHillY(d){return 2.5*Math.sin(d*0.003+2)+1.2*Math.sin(d*0.008+0.4)+(typeof flyoverY==='function'?flyoverY(d):0);}
 function roadHillSlope(d){return (roadHillY(d+3)-roadHillY(d-3))/6;}
 var CURVE_U={uCurveD:{value:0},uCurveC:{value:roadCurveX(0)},uCurveM:{value:roadCurveSlope(0)},
   uHillC:{value:roadHillY(0)},uHillM:{value:roadHillSlope(0)},uCurveOn:{value:0},uBranchShift:{value:0}};
@@ -2765,8 +2779,8 @@ function curvePatchMaterial(mat){
     Object.assign(shader.uniforms,CURVE_U);
     shader.vertexShader=('uniform float uCurveD;uniform float uCurveC;uniform float uCurveM;'+
       'uniform float uHillC;uniform float uHillM;uniform float uCurveOn;uniform float uBranchShift;\n'+
-      'float rcX(float d){return 25.0*sin(d*0.006+0.9)+14.0*sin(d*0.0135+1.7)+6.0*sin(d*0.028+0.6);}\n'+
-      'float rcY(float d){float fo=0.0;if(d>4480.0&&d<4960.0){float up=clamp((d-4480.0)/170.0,0.0,1.0);float dn=clamp((4960.0-d)/170.0,0.0,1.0);float k=min(up,dn);k=k*k*(3.0-2.0*k);fo=7.0*k;}return 4.0*sin(d*0.003+2.0)+2.0*sin(d*0.008+0.4)+fo;}\n')+shader.vertexShader;
+      'float rcX(float d){return 10.0*sin(d*0.005+0.9)+5.0*sin(d*0.011+1.7)+2.0*sin(d*0.022+0.6);}\n'+
+      'float rcY(float d){float fo=0.0;if(d>4480.0&&d<4960.0){float up=clamp((d-4480.0)/170.0,0.0,1.0);float dn=clamp((4960.0-d)/170.0,0.0,1.0);float k=min(up,dn);k=k*k*(3.0-2.0*k);fo=7.0*k;}return 2.5*sin(d*0.003+2.0)+1.2*sin(d*0.008+0.4)+fo;}\n')+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
       ['vec4 wp4=vec4(transformed,1.0);',
        '#ifdef USE_INSTANCING','wp4=instanceMatrix*wp4;','#endif',
@@ -2777,7 +2791,7 @@ function curvePatchMaterial(mat){
        'vec4 mvPosition=viewMatrix*wp4;',
        'gl_Position=projectionMatrix*mvPosition;'].join('\n'));
   };
-  mat.customProgramCacheKey=function(){return 'roadcurve2';};
+  mat.customProgramCacheKey=function(){return 'roadcurve3';};
   mat.needsUpdate=true;
 }
 function patchCurveMaterials(){
@@ -3194,6 +3208,27 @@ var JUNCTIONS=[
  {d:4420,branch:700,name:'চট্টগ্রাম মোড়',place:'রিপেয়ার ও হোটেল'}
 ];
 var NAV={destD:null,destName:'',viaBranch:null,arrived:false};
+/* 2.3.2 REAL junctions (Safayet: "আরে তুমি মোড়ই এড করো নাই" —
+   2.3.0's cross streets were hidden behind footpath/buildings with
+   no open mouth). These are visible crossroads/T-junctions: open
+   asphalt side road, corner kerbs, zebra, traffic light, sign. */
+var REAL_JUNCTIONS=[
+ {d:360,name:'গুলিস্তান মোড়',cross:true},
+ {d:760,name:'শাহবাগ মোড়',cross:true},
+ {d:1220,name:'ফার্মগেট মোড়',cross:true},
+ {d:1680,name:'মিরপুর মোড়',cross:true},
+ {d:2140,name:'উত্তরা মোড়',cross:true},
+ {d:2620,name:'গাজীপুর চৌরাস্তা',cross:true},
+ {d:3800,name:'কুমিল্লা মোড়',cross:false,side:-1},
+ {d:4420,name:'চট্টগ্রাম মোড়',cross:true},
+ {d:5200,name:'কক্সবাজার মোড়',cross:false,side:1}
+];
+function realJunctionNear(d,range){
+  for(var i=0;i<REAL_JUNCTIONS.length;i++)
+    if(Math.abs(REAL_JUNCTIONS[i].d-d)<=(range||34))return REAL_JUNCTIONS[i];
+  return null;
+}
+var junctionCars=[];
 function branchOffsetAt(d){
   for(var i=0;i<JUNCTIONS.length;i++){
     var j=JUNCTIONS[i];
@@ -3276,17 +3311,126 @@ function buildRoadNetwork(){
     }
     if(typeof cullList!=='undefined')cullList.push({o:grp,z:-j.d-j.branch/2,half:j.branch/2+40});
   });
-  /* blue navigation ribbon on the road surface */
-  var N=42;
-  var geo2=new THREE.BufferGeometry();
-  geo2.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((N+1)*2*3),3));
-  var idx2=[];for(var i2=0;i2<N;i2++){var a2=i2*2;idx2.push(a2,a2+1,a2+2,a2+1,a2+3,a2+2);}
-  geo2.setIndex(idx2);
-  var line=new THREE.Mesh(geo2,new THREE.MeshBasicMaterial({
-    color:0x1e90ff,transparent:true,opacity:0.85,depthWrite:false}));
-  line.renderOrder=4;line.frustumCulled=false;scene.add(line);
-  window.__navLine={mesh:line,n:N};
+  /* 2.3.2: NO blue line on the road (Safayet: "নিল দাগ শুধু ম্যাপে
+     থাকবে রাস্তা না") — blue route lives on GPS/minimap only */
+  window.__navLine=null;
 }
+
+function buildJunctions(){
+  var asphalt=new THREE.MeshStandardMaterial({color:0x33363a,roughness:.97});
+  var white=new THREE.MeshBasicMaterial({color:0xf2efe2});
+  var yellow=new THREE.MeshBasicMaterial({color:0xffd75e});
+  var kerbR=new THREE.MeshStandardMaterial({color:0xc23b2e,roughness:.85});
+  var kerbW=new THREE.MeshStandardMaterial({color:0xe8e6da,roughness:.85});
+  var poleM=new THREE.MeshStandardMaterial({color:0x39434a,roughness:.55,metalness:.5});
+  var carCols=[0xd92b3a,0x2456a8,0xf2b705,0x2e8b4a,0xe8e8e8,0x7d4fa3];
+  REAL_JUNCTIONS.forEach(function(j,ji){
+    var grp=new THREE.Group();grp.position.set(0,0,-j.d);scene.add(grp);
+    var sides=j.cross?[-1,1]:[j.side||-1];
+    sides.forEach(function(side){
+      /* side road: open asphalt from main road edge far out */
+      var len=64,cx=side*(9+len/2-4);
+      var road=new THREE.Mesh(new THREE.PlaneGeometry(len,13,20,2),asphalt);
+      road.rotation.x=-Math.PI/2;road.position.set(cx,0.028,0);
+      road.receiveShadow=true;grp.add(road);
+      /* apron over the footpath so the mouth is truly open */
+      var apron=new THREE.Mesh(new THREE.PlaneGeometry(4.6,13,1,2),asphalt);
+      apron.rotation.x=-Math.PI/2;apron.position.set(side*10.4,0.235,0);
+      apron.receiveShadow=true;grp.add(apron);
+      /* centre dashes + edge lines on side road */
+      for(var k=0;k<9;k++){
+        var dash=new THREE.Mesh(new THREE.PlaneGeometry(3.2,0.26),yellow);
+        dash.rotation.x=-Math.PI/2;
+        dash.position.set(side*(15+k*6.4),0.045,0);grp.add(dash);
+      }
+      [-6.1,6.1].forEach(function(z){
+        var edge=new THREE.Mesh(new THREE.PlaneGeometry(len,0.3),white);
+        edge.rotation.x=-Math.PI/2;edge.position.set(cx,0.042,z);grp.add(edge);
+      });
+      /* zebra across the side-road mouth */
+      for(var zx=0;zx<6;zx++){
+        var zb=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.1),white);
+        zb.rotation.x=-Math.PI/2;
+        zb.position.set(side*13.2,0.05,-5+zx*2);grp.add(zb);
+      }
+      /* corner kerbs (red-white) framing the mouth */
+      [-7.6,7.6].forEach(function(z){
+        for(var ci=0;ci<3;ci++){
+          var kb=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.34,0.55),ci%2?kerbW:kerbR);
+          kb.position.set(side*(9.6+ci*1.55),0.17,z);grp.add(kb);
+        }
+      });
+    });
+    /* zebra crossings on main road, both approaches */
+    [-10.5,10.5].forEach(function(z){
+      for(var mx=-7.5;mx<=7.5;mx+=2.2){
+        var zb2=new THREE.Mesh(new THREE.PlaneGeometry(1.2,3.2),white);
+        zb2.rotation.x=-Math.PI/2;zb2.position.set(mx,0.04,z);grp.add(zb2);
+      }
+      var stop=new THREE.Mesh(new THREE.PlaneGeometry(7.6,0.5),white);
+      stop.rotation.x=-Math.PI/2;stop.position.set(-4.4,0.045,z+(z<0?-2.6:2.6));grp.add(stop);
+    });
+    /* traffic lights on two corners, facing the approaches */
+    [[-10.8,9.5,0],[10.8,-9.5,Math.PI]].forEach(function(cfg){
+      var pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,5.6,8),poleM);
+      pole.position.set(cfg[0],2.8,cfg[1]);grp.add(pole);
+      var box=new THREE.Mesh(new THREE.BoxGeometry(.52,1.3,.44),
+        new THREE.MeshStandardMaterial({color:0x14181b,roughness:.7}));
+      box.position.set(cfg[0],5.3,cfg[1]);grp.add(box);
+      [0xd21f35,0xffb400,0x19c37d].forEach(function(col,li){
+        var lamp=new THREE.Mesh(new THREE.CircleGeometry(.16,14),
+          new THREE.MeshBasicMaterial({color:col}));
+        lamp.position.set(cfg[0],5.7-li*.4,cfg[1]+(cfg[2]?-0.24:0.24));
+        if(cfg[2])lamp.rotation.y=Math.PI;
+        grp.add(lamp);
+      });
+    });
+    /* green Bengali junction signboard before the junction */
+    if(typeof poiSignTexture==='function'){
+      var sign=new THREE.Mesh(new THREE.PlaneGeometry(7.8,2.4),
+        new THREE.MeshBasicMaterial({map:poiSignTexture({type:'fuel',name:j.name,icon:'🚦'}),side:THREE.DoubleSide}));
+      sign.position.set(-10.4,3.8,30);grp.add(sign);
+      var sp=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,3.6,8),poleM);
+      sp.position.set(-10.4,1.9,30);grp.add(sp);
+    }
+    /* one crossing car per junction: crosses, or waits at the mouth
+       while the bus is close (visible junction life, near-zero cost) */
+    var car=new THREE.Group();
+    var body=new THREE.Mesh(new THREE.BoxGeometry(4.1,0.85,1.8),
+      new THREE.MeshStandardMaterial({color:carCols[ji%carCols.length],roughness:.5,metalness:.25}));
+    body.position.y=0.72;car.add(body);
+    var cab=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.75,1.66),
+      new THREE.MeshStandardMaterial({color:0x1a2733,roughness:.3,metalness:.4}));
+    cab.position.set(-0.15,1.45,0);car.add(cab);
+    var wheelG=new THREE.CylinderGeometry(0.36,0.36,0.26,12);
+    var wheelM=new THREE.MeshStandardMaterial({color:0x14161a,roughness:.95});
+    [[-1.35,-0.85],[1.35,-0.85],[-1.35,0.85],[1.35,0.85]].forEach(function(w){
+      var wh=new THREE.Mesh(wheelG,wheelM);
+      wh.rotation.x=Math.PI/2;wh.position.set(w[0],0.36,w[1]);car.add(wh);
+    });
+    car.position.set(-34,0,j.cross?3.2:(j.side<0?3.2:-3.2));
+    grp.add(car);
+    junctionCars.push({grp:car,j:j,x:-34,dir:1,phase:ji*7.3});
+    if(typeof cullList!=='undefined')cullList.push({o:grp,z:-j.d,half:46});
+  });
+}
+function updateJunctions(dt){
+  if(!junctionCars.length||typeof P==='undefined')return;
+  var playing=(typeof state!=='undefined'&&(state==='playing'||state==='boarding'));
+  junctionCars.forEach(function(c){
+    var near=playing&&Math.abs(P.d-c.j.d)<55;
+    var waitX=c.dir>0?-14.5:14.5;
+    var mustWait=near&&((c.dir>0&&c.x<waitX&&c.x>waitX-26)||(c.dir<0&&c.x>waitX&&c.x<waitX+26));
+    if(!mustWait){
+      c.x+=c.dir*6.5*dt;
+      if(c.x>38){c.x=38;c.dir=-1;}
+      if(c.x<-38){c.x=-38;c.dir=1;}
+    }
+    c.grp.position.x=c.x;
+    c.grp.rotation.y=c.dir>0?0:Math.PI;
+  });
+}
+
 function navLaneX(d,info){
   /* lateral position of the blue line at distance d */
   if(info&&info.via){
@@ -3324,21 +3468,9 @@ function updateSkidMarks(dt){
   });
 }
 function updateNavLine(){
-  var nav=window.__navLine;if(!nav)return;
+  /* blue line is drawn on GPS/minimap only; here only arrival logic */
   var info=(state==='playing'||state==='boarding')?navRouteInfo():null;
-  nav.mesh.visible=!!info;
   if(!info)return;
-  var pos=nav.mesh.geometry.attributes.position;
-  var span=Math.min(340,Math.max(60,info.remain+30));
-  for(var i=0;i<=nav.n;i++){
-    var d=P.d+4+span*i/nav.n;
-    var cx=navLaneX(d,info);
-    /* in a branch the whole world shifts so the branch is centred */
-    var shift=(info.inBranch)?-branchOffsetAt(P.d):0;
-    pos.setXYZ(i*2,cx-0.85+shift,0.07,-d);
-    pos.setXYZ(i*2+1,cx+0.85+shift,0.07,-d);
-  }
-  pos.needsUpdate=true;
   /* arrival */
   if(info.remain<26&&Math.abs(P.speed)<0.8&&!NAV.arrived&&NAV.destD!=null){
     NAV.arrived=true;
@@ -3379,7 +3511,7 @@ function updateNavLine(){
   var m4=new THREE.Matrix4();
   for(var i=0;i<bushes.count;i++){
     var _bd=i*9-40;
-    if((_bd>2460&&_bd<3200)||(_bd>3280&&_bd<3700)||(_bd>4460&&_bd<4980))m4.makeScale(0,0,0);
+    if((_bd>2460&&_bd<3200)||(_bd>3280&&_bd<3700)||(_bd>4460&&_bd<4980)||(typeof realJunctionNear==='function'&&realJunctionNear(_bd,11)))m4.makeScale(0,0,0);
     else m4.makeScale(0.8,.42,1.2);
     m4.setPosition(rand(-.15,.15),.30,-i*9+40); /* low shrubs the bus can brush over */
     bushes.setMatrixAt(i,m4);
@@ -3423,7 +3555,7 @@ function updateNavLine(){
     var z=90;
     while(z>-ROUTE_END-60){
       var w=rand(13,22),h=rand(11,34),dep=rand(11,16);
-      var nearCross=[300,760,1220,1680,2140].some(function(d){return Math.abs(-z-d)<13;});
+      var nearCross=(typeof REAL_JUNCTIONS!=='undefined'?REAL_JUNCTIONS.map(function(j){return j.d;}):[300,760,1220,1680,2140]).some(function(d){return Math.abs(-z-d)<23;});
       if(!nearCross){
         var btex=pick(bTex).clone();
         btex.wrapS=btex.wrapT=THREE.RepeatWrapping;
@@ -3465,6 +3597,7 @@ function updateNavLine(){
   var lampMat=new THREE.MeshStandardMaterial({color:0x39434a,roughness:.55,metalness:.5});
   var bulbMat=new THREE.MeshBasicMaterial({color:0xfff3c4});lampBulbMat=bulbMat;
   for(var d=20;d<ROUTE_END+80;d+=17){
+    if(typeof realJunctionNear==='function'&&realJunctionNear(d,13))continue;
     [-1,1].forEach(function(s){
       if((d/17)%2===0){
         var tr=new THREE.Mesh(trunkGeo,trunkMat);
@@ -8520,7 +8653,7 @@ function openMap(){
       NAV.viaBranch=null;
       JUNCTIONS.forEach(function(j){
         if(j.d>P.d+20&&j.d<dest.d&&!NAV.viaBranch)NAV.viaBranch=j.d;});
-      toast('📍 '+dest.name+' — নীল লাইন ধরে চলো',3000);
+      toast('📍 '+dest.name+' — ম্যাপের নীল লাইন দেখে চলো',3000);
       closeMap();updateNavLine();
     });
     el.appendChild(b);
@@ -9830,7 +9963,8 @@ function step(dt){
     var _poiNear=(typeof nearestPOI==='function')?nearestPOI(30):null;
     var _sec=(typeof roadSectionAt==='function')?roadSectionAt(P.d):null;
     var _half=_sec?_sec.half:7.55;
-    var _leftLimit=((_poiNear&&Math.abs(P.d-_poiNear.d)<26)||_junc||G.branchUntil)?-15.2:-_half;
+    var _realJ=(typeof realJunctionNear==='function')?realJunctionNear(P.d,36):null;
+    var _leftLimit=((_poiNear&&Math.abs(P.d-_poiNear.d)<26)||_junc||G.branchUntil||_realJ)?-15.2:Math.min(-_half,P.x+dt*2.2);
     if(P.x<_leftLimit){
       P.x=_leftLimit;
       if(P.vLat<0)P.vLat*=-0.25;
@@ -9866,11 +10000,12 @@ function step(dt){
     }else if(wrongSide&&P.x<-0.6){
       wrongSide=false;
     }
-    if(P.x>_half){
-      P.x=_half;
+    var _rightLimit=_realJ?15.2:Math.max(_half,P.x-dt*2.2);
+    if(P.x>_rightLimit){
+      P.x=_rightLimit;
       if(P.vLat>0)P.vLat*=-0.25;
       if(P.heading>0)P.speed*=1-0.55*dt;P.heading=Math.min(P.heading,0.04);
-      if(Math.abs(v)>3&&G.scrapeCool<=0){G.scrapeCool=2.5;G.shake=reduced?0:Math.max(G.shake,0.3);
+      if(_rightLimit<=_half+0.01&&Math.abs(v)>3&&G.scrapeCool<=0){G.scrapeCool=2.5;G.shake=reduced?0:Math.max(G.shake,0.3);
         scrapeSound();toast('ফুটপাতে ঘষা লাগলো! সাবধানে',1500);}
     }
 
@@ -12132,7 +12267,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.3.1';
+var GAME_VER='2.3.2';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
@@ -12754,7 +12889,7 @@ function syncEnableWithPassword(pass){
   });
 })();
 
-buildServicePlaces();buildRoadVariety();buildRoadSigns();buildRoadNetwork();buildSkidMarks();patchCurveMaterials();
+buildServicePlaces();buildRoadVariety();buildRoadSigns();buildRoadNetwork();buildJunctions();buildSkidMarks();patchCurveMaterials();
 function frame(){
   requestAnimationFrame(frame);
   var nowMs=performance.now();
@@ -12813,6 +12948,7 @@ function frame(){
       camPos.set(P.x,6.4,-P.d+15.5);
     }
     updateRoadCurve();
+    try{updateJunctions(Math.min(rawDt,0.1));}catch(e){}
     if((_shadowTick%180)===0)patchCurveMaterials();
     try{updateLiveMirrors();}
     catch(e){frameOk=false;noteGameError(e,'mirrors');}

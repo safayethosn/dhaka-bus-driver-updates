@@ -1,7 +1,1 @@
-{
-  "version": "2.3.1",
-  "url": "https://raw.githubusercontent.com/safayethosn/dhaka-bus-driver-updates/main/index.html",
-  "sha256": "cdfd08f4232f4bd31a401f9799f29f2a788736c94b325201628703db6053bd9f",
-  "size": 703635,
-  "notes": "রাস্তা এবার সত্যিই আঁকাবাঁকা — বড় বড় বাঁক, মোড়ে মোড়ে ঘুরতে হবে। ফ্লাইওভারে বাস মাটির নিচে যাওয়ার গ্লিচ ঠিক করা হয়েছে।"
-}
+{"notes":"আসল মোড় এসেছে — গুলিস্তান, শাহবাগ, ফার্মগেট, মিরপুর, উত্তরা, গাজীপুরসহ সব জায়গায় চৌরাস্তা, জেব্রা ক্রসিং, ট্রাফিক লাইট আর পাশের রাস্তা। রাস্তার বাঁক হালকা করা হয়েছে, নীল দাগ এখন শুধু ম্যাপ/GPS-এ, লবির নিচের পুরনো বার সরানো হয়েছে।","sha256":"6e5b6c2a7a14c5606b43cefc239afdde248ea32630566e1d6a82c8d0d67d2b38","size":711305,"url":"https://raw.githubusercontent.com/safayethosn/dhaka-bus-driver-updates/main/index.html","version":"2.3.2"}
