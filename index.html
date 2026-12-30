@@ -550,8 +550,10 @@
   #rpmWrap{width:100%;height:3px;margin-top:6px;background:rgba(255,255,255,.16)}
   #minimapBox{top:calc(92px + env(safe-area-inset-top,0px));left:10px;padding:3px;border-radius:6px;background:rgba(10,18,22,.55)}
   #minimap{width:64px;height:46px;display:block}
-  body.driverView #minimapBox{top:auto;left:35.2%;bottom:calc(11.5% + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:4px;background:rgba(8,14,18,.72);border:2px solid rgba(20,24,28,.9);border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-  body.driverView #minimap{width:92px;height:66px}
+  body.driverView #minimapBox{top:auto;left:26.5%;bottom:calc(9% + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:4px;background:rgba(8,14,18,.72);border:2px solid rgba(20,24,28,.9);border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+  body.driverView #minimap{width:78px;height:56px}
+  /* 2.3.6: only the dashboard GPS map stays; no upper minimap */
+  body:not(.driverView) #minimapBox{display:none!important}
   #controls{inset:0;display:block;padding:0}
   .sideRail{position:absolute;top:30%;display:flex;flex-direction:column;gap:7px;pointer-events:none}
   .leftRail{left:10px}.rightRail{right:10px}
@@ -592,11 +594,12 @@
     #clockPlate{top:calc(56px + env(safe-area-inset-top,0px));font-size:12px}
     #stats{width:172px;padding:6px 9px 7px}#speedNum{font-size:28px}
     #minimapBox{top:calc(86px + env(safe-area-inset-top,0px))}
-    body.driverView #minimap{width:84px;height:60px}
-    .sideRail{top:28.5%;gap:6px}.sideRail .ctl{width:43px;height:43px}
-    .indRow .ctl,.shiftBtn,.shiftBtn.hand{height:39px}
-    .steerBtn{height:clamp(70px,23vh,92px)}.steerBtn .ic{font-size:48px}
-    .pedal{height:clamp(72px,23vh,94px)}
+    body.driverView #minimap{width:72px;height:52px}
+    .sideRail{top:14.5%;gap:4px}.sideRail .ctl{width:30px;height:30px} /* 2.3.6 no button under another */
+    .sideRail .ctl svg{width:19px;height:19px}
+    .indRow .ctl,.shiftBtn,.shiftBtn.hand{height:34px}
+    .steerBtn{height:clamp(62px,20vh,80px)}.steerBtn .ic{font-size:44px}
+    .pedal{height:clamp(62px,20vh,80px)}
     #gearBtn{width:43px;height:43px}
   }
   @media (orientation:portrait){
@@ -4981,11 +4984,11 @@ function liveMirrors(){
     var rt=new THREE.WebGLRenderTarget(w,h,{depthBuffer:true,stencilBuffer:false});
     rt.texture.colorSpace=THREE.SRGBColorSpace;
     rt.texture.wrapS=THREE.RepeatWrapping;
-    rt.texture.repeat.x=-1; /* a mirror flips left and right */
+    rt.texture.repeat.x=-1;rt.texture.offset.x=1; /* mirror flip (offset needed or glass renders black) */
     return {rt:rt,cam:new THREE.PerspectiveCamera(fov,w/h,0.4,200),
-      mat:new THREE.MeshBasicMaterial({map:rt.texture,color:0xe9f2f5})};
+      mat:new THREE.MeshBasicMaterial({map:rt.texture,color:0xffffff,side:THREE.DoubleSide})};
   }
-  LIVE_MIRRORS={L:make(128,224,46),R:make(128,224,46),
+  LIVE_MIRRORS={L:make(128,224,62),R:make(128,224,62),
     inner:make(256,77,42),frame:0,turn:0};
   return LIVE_MIRRORS;
 }
@@ -5024,14 +5027,8 @@ function renderMirror(m,face,dx,dy){
 }
 function updateLiveMirrors(){
   var ud0=player&&player.userData;
-  if(GFX.tier==='low'||GFX.emerg){ /* fake glass: zero extra renders */
-    if(ud0&&ud0.mirrorL&&ud0.mirrorL.material!==busMats().mirror){
-      ud0.mirrorL.material=busMats().mirror;
-      if(ud0.mirrorR)ud0.mirrorR.material=busMats().mirror;
-      if(ud0.mirrorInner)ud0.mirrorInner.material=busMats().mirror;
-    }
-    return;
-  }
+  /* 2.3.6: mirrors NEVER black — even low tier renders live at
+     low resolution, one glass at a time (Safayet: right mirror off) */
   if(ud0&&ud0.mirrorL&&LIVE_MIRRORS&&ud0.mirrorL.material===busMats().mirror){
     ud0.mirrorL.material=LIVE_MIRRORS.L.mat;
     if(ud0.mirrorR)ud0.mirrorR.material=LIVE_MIRRORS.R.mat;
@@ -5050,18 +5047,19 @@ function updateLiveMirrors(){
     /* chase views: refresh one glass now and then, never stale-black */
     if(lm.frame%(GFX.tier==='high'?10:20)!==0)return;
     lm.turn=(lm.turn+1)%3;
-    if(lm.turn===0)renderMirror(lm.L,ud.mirrorL,-0.34,-0.07);
-    else if(lm.turn===1)renderMirror(lm.R,ud.mirrorR,0.34,-0.07);
+    if(lm.turn===0)renderMirror(lm.L,ud.mirrorL,-0.55,-0.05);
+    else if(lm.turn===1)renderMirror(lm.R,ud.mirrorR,0.55,-0.05);
     else renderMirror(lm.inner,ud.mirrorInner,0,-0.03);
     return;
   }
   /* med: one glass every 2nd frame; high: alternate every frame.
      Low/emergency never reaches here (fake glass above). */
+  if(GFX.tier==='low'&&lm.frame%3!==0)return;
   if(GFX.tier==='med'&&lm.frame%2!==0)return;
   var innerEvery=GFX.tier==='high'?6:12;
   if(lm.frame%innerEvery===0)renderMirror(lm.inner,ud.mirrorInner,0,-0.03);
-  else if(lm.frame%2===0)renderMirror(lm.L,ud.mirrorL,-0.34,-0.07);
-  else renderMirror(lm.R,ud.mirrorR,0.34,-0.07);
+  else if(lm.frame%2===0)renderMirror(lm.L,ud.mirrorL,-0.55,-0.05);
+  else renderMirror(lm.R,ud.mirrorR,0.55,-0.05);
 }
 var _blobTex=null,_blobMat=null;
 function addBlobShadow(mesh,w,l){
@@ -5371,11 +5369,14 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
 
   /* ---- passenger door (left, ahead of front wheel) + steps ---- */
   box(bodyG,M.black,0.07,2.06,0.94,-1.325,1.62,-4.3);
+  var doorPanels=[];
   [-4.52,-4.08].forEach(function(z){
-    box(bodyG,paint,0.05,1.98,0.41,-1.35,1.62,z);
+    var dp=new THREE.Group();dp.position.set(-1.35,0,z);dp.userData.z0=z;bodyG.add(dp);
+    box(dp,paint,0.05,1.98,0.41,0,1.62,0);
     var dg=new THREE.Mesh(new THREE.PlaneGeometry(0.33,0.82),M.glass);
-    dg.rotation.y=-Math.PI/2;dg.position.set(-1.382,2.16,z);bodyG.add(dg);
-    box(bodyG,M.chrome,0.04,0.34,0.045,-1.385,1.45,z+(z<-4.3?0.17:-0.17));
+    dg.rotation.y=-Math.PI/2;dg.position.set(-0.032,2.16,0);dp.add(dg);
+    box(dp,M.chrome,0.04,0.34,0.045,-0.035,1.45,(z<-4.3?0.17:-0.17));
+    doorPanels.push(dp);
   });
   box(bodyG,M.darkMetal,0.42,0.07,0.86,-1.42,0.56,-4.3);
   box(bodyG,M.darkMetal,0.34,0.07,0.8,-1.36,0.34,-4.3);
@@ -5589,7 +5590,7 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
   window.__dashGPS={canvas:gpsCanvas,tex:gpsTex};
   /* instrument cluster with live needles */
   var cluster=new THREE.Group();
-  cluster.position.set(0.72,1.8,-4.62);cluster.rotation.x=-0.14;cluster.scale.setScalar(1.18);
+  cluster.position.set(0.86,2.0,-4.68);cluster.rotation.x=-0.14;cluster.scale.setScalar(1.5); /* 2.3.6 speedometer clearly visible */
   bodyG.add(cluster);
   var clusterFace=new THREE.Mesh(new THREE.PlaneGeometry(0.64,0.34),
     new THREE.MeshBasicMaterial({map:clusterTexture()}));
@@ -5960,6 +5961,7 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
   g.userData.needleRpm=needleRpm;
   g.userData.lever=lever;
   g.userData.helper=helper;
+  g.userData.doorPanels=doorPanels;
   g.userData.wipers=wipers;
   g.userData.headlight=headlight;
   g.userData.headCones=headCones;
@@ -9270,8 +9272,10 @@ $('camBtn').addEventListener('click',function(){
 });
 /* shifter D / N / R */
 function setShifter(mode,silent){
-  if(mode==='R'&&P.speed>2){toast('আগে বাস থামাও, তারপর রিভার্স!');return;}
-  if(mode==='D'&&P.speed<-2){toast('আগে থামাও, তারপর ড্রাইভ!');return;}
+  /* 2.3.6: D/R/N always register, even at speed. R at speed =
+     strong braking until slow, then reverse; never a dead button. */
+  if(mode==='R'&&P.speed>2)toast('রিভার্স গিয়ার — বাস আগে থামবে, তারপর পেছনে যাবে',1800);
+  if(mode==='D'&&P.speed<-2)toast('ড্রাইভ গিয়ার — বাস আগে থামবে, তারপর সামনে যাবে',1800);
   G.shifter=mode;
   document.querySelectorAll('[data-shift]').forEach(function(b){
     b.classList.toggle('sel',b.getAttribute('data-shift')===mode);
@@ -10143,6 +10147,7 @@ function step(dt){
             a+=4.6*engineMult()*(1-0.18*rainAmt)*(GEARS[P.gear-1]/3.6)*tq
               *(surfType==='offroad'?0.7:surfType==='village'?0.87:1); /* dirt eats the pull */
           }
+        }else if(G.shifter==='R'&&v>0.5){a-=Math.min(6.5,2.2+v*0.35); /* R at speed: brake first */
         }else if(G.shifter==='R'&&G.fuel>0.05){
           if(v>0.3)a-=4.2;
           else a-=2.1*busSpec().pull*(1-Math.abs(Math.min(v,0))/5.5); /* reverse drive */
@@ -10357,7 +10362,7 @@ function step(dt){
       ((sg&&sg.people)||[]).forEach(function(p,i){
         var t=clamp((G.boardT-i*0.34)/0.55,0,1);
         if(t>0){
-          p.position.x=p.userData.home.x+((P.x-1.55)-p.userData.home.x)*t;
+          p.position.x=p.userData.home.x+((P.x-1.55)-p.userData.home.x)*t-Math.sin(t*Math.PI)*0.55; /* 2.3.6 arc around helper, never through him */
           p.position.z=p.userData.home.z+((-(P.d-G.boardStop.d)-4.3)-p.userData.home.z)*t;
           p.position.y=p.userData.home.y+(0.22-p.userData.home.y)*t
             +(t<1?Math.abs(Math.sin(G.boardT*9+i*1.7))*0.045:0);
@@ -10733,6 +10738,22 @@ function step(dt){
       hL.head.rotation.x=talking?Math.sin(nowS*10.5)*0.09:0;
     }
     ud.helper.rotation.z=-0.07-(talking?0.045:0)+Math.sin(nowS*2.1)*0.02;
+    /* 2.3.6: helper steps aside from door path while boarding */
+    var _hT=state==='boarding'?1:0;
+    /* 2.3.6: helper GETS DOWN at the stop, stands on road beside
+       door calling passengers, climbs back in after boarding */
+    ud.helper.position.z+=((-3.98+_hT*0.55)-ud.helper.position.z)*Math.min(1,dt*4);
+    ud.helper.position.x+=((-1.5-_hT*0.75)-ud.helper.position.x)*Math.min(1,dt*4);
+    ud.helper.position.y+=((0.6-_hT*0.58)-ud.helper.position.y)*Math.min(1,dt*4);
+  }
+  /* 2.3.6: door visibly slides open during boarding, closes after */
+  if(ud.doorPanels){
+    var _dT=state==='boarding'?1:0;
+    ud.doorOpen=((ud.doorOpen||0)+(_dT-(ud.doorOpen||0))*Math.min(1,dt*4.5));
+    ud.doorPanels.forEach(function(dp,i){
+      dp.position.z=dp.userData.z0+(i===0?-1:1)*0.40*ud.doorOpen;
+      dp.position.x=-1.35-0.05*ud.doorOpen;
+    });
   }
   if(!_wheelEl)_wheelEl=document.getElementById('wheel');
   var wheelDeg=Math.round(P.steer*4.3*573)/10;
@@ -10815,7 +10836,7 @@ function step(dt){
     /* local eye position (x right, z toward rear), leaning a little
        into the head turn like a real neck pivot */
     var lx=0.55+Math.sin(headYaw)*0.14;
-    var lz=-3.38+(1-Math.cos(headYaw))*0.2; /* 2.3.4: eye pushed forward toward the windshield, dash lower in frame */
+    var lz=-3.64+(1-Math.cos(headYaw))*0.2; /* 2.3.6 camera further forward */ /* 2.3.4: eye pushed forward toward the windshield, dash lower in frame */
     var vib=reduced?0:Math.sin(nowS*31)*0.006*(0.4+Math.abs(P.speed)*0.06)
       +Math.sin(nowS*47)*0.004*(P.rpm/2600)
       +roughAmt*Math.sin(nowS*23)*0.012*clamp(Math.abs(P.speed)/12,0,1);
@@ -10824,7 +10845,7 @@ function step(dt){
       P.x+lx*cosH2-lz*sinH2,
       eyeY,
       -P.d+lx*sinH2+lz*cosH2);
-    var lookAng=P.heading+roadYaw+P.steer*0.3+headYaw;
+    var lookAng=P.heading+roadYaw+headYaw; /* 2.3.6 steering never turns camera */
     lookAt=new THREE.Vector3(
       camPos.x+Math.sin(lookAng)*34,
       eyeY+Math.tan(headPitch-0.045)*34+P.pitch*20+roadPitch*30,
@@ -10873,8 +10894,9 @@ function step(dt){
     camera.position.y+=rand(-1,1)*0.16*G.shake;
   }
   camera.lookAt(lookAt);
-  if(G.camMode===2&&state!=='menu'&&state!=='finished')
-    camera.rotateZ(P.roll*0.42-headYaw*0.045); /* cabin/horizon tilt in a bauli */
+  /* 2.3.6: no camera roll from steering/bauli in driver view */
+  if((G.camMode===0||G.camMode===1)&&state!=='menu'&&state!=='finished'&&false)
+    camera.rotateZ(0);
   else if((G.camMode===0||G.camMode===1)&&state!=='menu'&&state!=='finished')
     camera.rotateZ(P.roll*0.18); /* chase cam: bus lean stays clearly visible */
 
@@ -12600,7 +12622,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.3.5';
+var GAME_VER='2.3.6';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
