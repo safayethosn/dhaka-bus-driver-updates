@@ -2769,23 +2769,65 @@ var ROAD_W=18;
    যায়"): tangent extrapolation lifted the ground BEHIND the bus
    up to 7 m over it on the ramp; now the ground behind stays
    below the deck and the bus rides the ramp surface. */
-/* 2.3.5 BIG L-bends (Safayet drew it: road straight, then turns
-   sharply ~90deg — "এরকম বাঁক চাই"). Centreline shifts 48 m over
-   90 m at each bend; shader, GPS and physics all use this same
-   function, so map bend = real road bend. */
+/* 2.3.7 REAL arc bends. 2.3.5/2.3.6 sheared the whole world in
+   the vertex shader (x += centrelineOffset(-z)): at bend slope 0.8
+   that stretched bus, road, divider and footpaths diagonally long
+   -- Safayet: "বলেছিলাম রাস্তার বাঁক দিতে, তুমি দিয়েছো সব লম্বা
+   করে". Now each bend is a circular arc (turn 1.15 rad over 84 m
+   of arc, R=73 m) and the shader maps every vertex through the
+   road frame (centreline point + lateral normal), which is an
+   isometry: road width constant, bus proportions unchanged,
+   buildings rotate instead of stretching. d is arc length. */
 var ROAD_BENDS=[{d:560,dir:1},{d:1470,dir:-1},{d:2900,dir:1},{d:3800,dir:-1},{d:4700,dir:1}];
-function bendOffset(d){var o=0;
+var BEND_TURN=1.15,BEND_LEN=84;
+function sineX(d){return 10*Math.sin(d*0.005+0.9)+5*Math.sin(d*0.011+1.7)+2*Math.sin(d*0.022+0.6);}
+function sineSlope(d){return 0.05*Math.cos(d*0.005+0.9)+0.055*Math.cos(d*0.011+1.7)+0.044*Math.cos(d*0.022+0.6);}
+function bendTheta(d){var t=0;
   for(var i=0;i<ROAD_BENDS.length;i++){var b=ROAD_BENDS[i];
-    var t=clamp((d-(b.d-45))/90,0,1);o+=b.dir*48*t*t*(3-2*t);}
-  return o;}
-function bendSlope(d){return (bendOffset(d+3)-bendOffset(d-3))/6;}
-function roadCurveX(d){return 10*Math.sin(d*0.005+0.9)+5*Math.sin(d*0.011+1.7)+2*Math.sin(d*0.022+0.6)+bendOffset(d);}
-function roadCurveSlope(d){return 10*0.005*Math.cos(d*0.005+0.9)+5*0.011*Math.cos(d*0.011+1.7)+2*0.022*Math.cos(d*0.022+0.6)+bendSlope(d);}
+    t+=b.dir*BEND_TURN*clamp((d-(b.d-BEND_LEN/2))/BEND_LEN,0,1);}
+  return t;}
+function bendRate(d){var r=0;
+  for(var i=0;i<ROAD_BENDS.length;i++){var b=ROAD_BENDS[i];
+    if(d>b.d-BEND_LEN/2&&d<b.d+BEND_LEN/2)r+=b.dir*BEND_TURN/BEND_LEN;}
+  return r;}
+function bendCentre(d){var x=0,z=0,th=0,cur=0;
+  for(var i=0;i<ROAD_BENDS.length;i++){var b=ROAD_BENDS[i];
+    var s0=b.d-BEND_LEN/2,s1=b.d+BEND_LEN/2,phi=b.dir*BEND_TURN,R=BEND_LEN/phi;
+    if(d<=s0){x+=Math.sin(th)*(d-cur);z-=Math.cos(th)*(d-cur);
+      return {x:x,z:z,th:th};}
+    x+=Math.sin(th)*(s0-cur);z-=Math.cos(th)*(s0-cur);
+    if(d<=s1){var a=th+phi*(d-s0)/BEND_LEN;
+      x+=R*(Math.cos(th)-Math.cos(a));z-=R*(Math.sin(a)-Math.sin(th));
+      return {x:x,z:z,th:a};}
+    var a2=th+phi;
+    x+=R*(Math.cos(th)-Math.cos(a2));z-=R*(Math.sin(a2)-Math.sin(th));
+    th=a2;cur=s1;}
+  x+=Math.sin(th)*(d-cur);z-=Math.cos(th)*(d-cur);
+  return {x:x,z:z,th:th};}
+function roadCentre(d){var c=bendCentre(d);
+  return {x:c.x+sineX(d),z:c.z,th:c.th+Math.atan(sineSlope(d))};}
+function bendOffset(d){return bendCentre(d).x;}
+function bendSlope(d){return Math.tan(bendTheta(d));}
+function roadCurveX(d){return roadCentre(d).x;}
+function roadCurveSlope(d){return Math.tan(roadCentre(d).th);}
 function roadCurveKappa(d){return -(10*0.005*0.005*Math.sin(d*0.005+0.9)+5*0.011*0.011*Math.sin(d*0.011+1.7)+2*0.022*0.022*Math.sin(d*0.022+0.6));}
-function roadYawAt(d){return Math.atan(roadCurveSlope(d));}
+function roadYawAt(d){return roadCentre(d).th;}
 function roadHillY(d){return 2.5*Math.sin(d*0.003+2)+1.2*Math.sin(d*0.008+0.4)+(typeof flyoverY==='function'?flyoverY(d):0);}
 function roadHillSlope(d){return (roadHillY(d+3)-roadHillY(d-3))/6;}
-var CURVE_U={uCurveD:{value:0},uCurveC:{value:roadCurveX(0)},uCurveM:{value:roadCurveSlope(0)},
+/* centreline baked into a texture: vertex shader does one fetch
+   instead of ~20 trig calls per vertex (phone + headless perf) */
+function makeCurveTex(){
+  /* RGBA8 packed 16-bit centreline x [-200,1400], z [-6200,200]:
+     float textures sample black on many phone GPUs */
+  var N=4096,data=new Uint8Array(N*4);
+  for(var i=0;i<N;i++){var d=i/(N-1)*6200,c=roadCentre(d);
+    var ux=Math.round(clamp((c.x+200)/1600,0,1)*65535);
+    var uz=Math.round(clamp((c.z+6200)/6400,0,1)*65535);
+    data[i*4]=ux>>8;data[i*4+1]=ux&255;data[i*4+2]=uz>>8;data[i*4+3]=uz&255;}
+  var t=new THREE.DataTexture(data,N,1,THREE.RGBAFormat);
+  t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+}
+var CURVE_U={uCurveD:{value:0},uCurveC:{value:roadCurveX(0)},uCurveZ:{value:0},uCurveYaw:{value:0},uCurveTex:{value:null},uCurveM:{value:roadCurveSlope(0)},
   uHillC:{value:roadHillY(0)},uHillM:{value:roadHillSlope(0)},uCurveOn:{value:0},uBranchShift:{value:0}};
 function curvePatchMaterial(mat){
   if(!mat||mat.userData._curvePatched||mat.isShaderMaterial)return;
@@ -2794,25 +2836,32 @@ function curvePatchMaterial(mat){
   mat.onBeforeCompile=function(shader){
     if(prev)prev(shader);
     Object.assign(shader.uniforms,CURVE_U);
-    shader.vertexShader=('uniform float uCurveD;uniform float uCurveC;uniform float uCurveM;'+
-      'uniform float uHillC;uniform float uHillM;uniform float uCurveOn;uniform float uBranchShift;\n'+
-      'float bOff(float d){float o=0.0;float t;'+'t=clamp((d-515.0)/90.0,0.0,1.0);o+=48.0*t*t*(3.0-2.0*t);'+'t=clamp((d-1425.0)/90.0,0.0,1.0);o-=48.0*t*t*(3.0-2.0*t);'+'t=clamp((d-2855.0)/90.0,0.0,1.0);o+=48.0*t*t*(3.0-2.0*t);'+'t=clamp((d-3755.0)/90.0,0.0,1.0);o-=48.0*t*t*(3.0-2.0*t);'+'t=clamp((d-4655.0)/90.0,0.0,1.0);o+=48.0*t*t*(3.0-2.0*t);return o;}\n'+'float rcX(float d){return 10.0*sin(d*0.005+0.9)+5.0*sin(d*0.011+1.7)+2.0*sin(d*0.022+0.6)+bOff(d);}\n'+
-      'float rcY(float d){float fo=0.0;if(d>4480.0&&d<4960.0){float up=clamp((d-4480.0)/170.0,0.0,1.0);float dn=clamp((4960.0-d)/170.0,0.0,1.0);float k=min(up,dn);k=k*k*(3.0-2.0*k);fo=7.0*k;}return 2.5*sin(d*0.003+2.0)+1.2*sin(d*0.008+0.4)+fo;}\n')+shader.vertexShader;
+    shader.vertexShader=('uniform float uCurveD;uniform float uCurveC;uniform float uCurveZ;uniform float uCurveYaw;'
+      +'uniform float uHillC;uniform float uCurveOn;uniform float uBranchShift;\n'
+      +'uniform sampler2D uCurveTex;vec2 rcP(float d){vec4 t=texture2D(uCurveTex,vec2(clamp(d/6200.0,0.0,1.0),0.5));float ux=(t.r*65280.0+t.g*255.0)/65535.0;float uz=(t.b*65280.0+t.a*255.0)/65535.0;return vec2(ux*1600.0-200.0,uz*6400.0-6200.0);}vec3 rcC(float d){vec2 c=rcP(d);vec2 e=rcP(d+6.0)-rcP(d-6.0);return vec3(c.x,c.y,atan(e.x,-e.y));}\n'
+      +'float rcY(float d){float fo=0.0;if(d>4480.0&&d<4960.0){float up=clamp((d-4480.0)/170.0,0.0,1.0);float dn=clamp((4960.0-d)/170.0,0.0,1.0);float k=min(up,dn);k=k*k*(3.0-2.0*k);fo=7.0*k;}return 2.5*sin(d*0.003+2.0)+1.2*sin(d*0.008+0.4)+fo;}\n')+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
       ['vec4 wp4=vec4(transformed,1.0);',
        '#ifdef USE_INSTANCING','wp4=instanceMatrix*wp4;','#endif',
        'wp4=modelMatrix*wp4;',
-       'float bd=-wp4.z;float dd=bd-uCurveD;',
-       'wp4.x+=(rcX(bd)-uCurveC)*uCurveOn+uBranchShift;',
+       'float bd=-wp4.z;float lx=wp4.x;',
+       'vec3 cc=rcC(bd);float th=cc.z;',
+       'vec2 W=vec2(cc.x+lx*cos(th),cc.y+lx*sin(th));',
+       'vec2 v=W-vec2(uCurveC,uCurveZ);',
+       'float cp=cos(uCurveYaw);float sp=sin(uCurveYaw);',
+       'float la=v.x*cp+v.y*sp;float lb=v.x*sp-v.y*cp;',
+       'wp4.x=mix(wp4.x,la+uBranchShift,uCurveOn);',
+       'wp4.z=mix(wp4.z,-uCurveD-lb,uCurveOn);',
        'wp4.y+=(rcY(bd)-uHillC)*uCurveOn;',
        'vec4 mvPosition=viewMatrix*wp4;',
        'gl_Position=projectionMatrix*mvPosition;'].join('\n'));
   };
-  mat.customProgramCacheKey=function(){return 'roadcurve4';};
+  mat.customProgramCacheKey=function(){return 'roadcurve6';};
   mat.needsUpdate=true;
 }
 function patchCurveMaterials(){
   if(typeof scene==='undefined')return;
+  if(!CURVE_U.uCurveTex.value)CURVE_U.uCurveTex.value=makeCurveTex();
   scene.traverse(function(o){
     if(o.userData&&o.userData.noCurve)return;
     var m=o.material;if(!m)return;
@@ -2824,8 +2873,11 @@ function updateRoadCurve(){
   var on=(typeof state!=='undefined'&&(state==='playing'||state==='boarding'))?1:0;
   CURVE_U.uCurveOn.value=on;
   CURVE_U.uCurveD.value=P.d;
-  CURVE_U.uCurveC.value=roadCurveX(P.d);
-  CURVE_U.uCurveM.value=roadCurveSlope(P.d);
+  var _rc=roadCentre(P.d);
+  CURVE_U.uCurveC.value=_rc.x;
+  CURVE_U.uCurveZ.value=_rc.z;
+  CURVE_U.uCurveYaw.value=_rc.th;
+  CURVE_U.uCurveM.value=Math.tan(_rc.th);
   CURVE_U.uHillC.value=roadHillY(P.d);
   CURVE_U.uHillM.value=roadHillSlope(P.d);
   CURVE_U.uBranchShift.value=(typeof G!=='undefined'&&G.branchUntil&&P.d<G.branchUntil)
@@ -2987,7 +3039,7 @@ function buildRoadVariety(){
     if(typeof cullList!=='undefined')cullList.push({o:g,z:-d,half:60});return g;}
   function B(g,mat,sx,sy,sz,x,y,z){var m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
     m.position.set(x,y,z);g.add(m);return m;}
-  function plane(g,mat,w,l,x,y,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,l,1,Math.max(24,Math.round(l/13))),mat);
+  function plane(g,mat,w,l,x,y,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,l,1,Math.max(24,Math.round(l/4.5))),mat);
     m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;g.add(m);return m;}
 
   /* --- wide highway: extra lanes both sides, open median --- */
@@ -2995,14 +3047,14 @@ function buildRoadVariety(){
     var g=grpAt(2830),len=720;
     [-1,1].forEach(function(sd){
       plane(g,asphalt,6.4,len,sd*12.2,0.012,0);
-      var edge=new THREE.Mesh(new THREE.PlaneGeometry(0.3,len,1,48),
+      var edge=new THREE.Mesh(new THREE.PlaneGeometry(0.3,len,1,160),
         new THREE.MeshBasicMaterial({color:0xf5f2e4}));
       edge.rotation.x=-Math.PI/2;edge.position.set(sd*15.1,0.03,0);g.add(edge);
       for(var d=-len/2;d<len/2;d+=18){
         var dash=new THREE.Mesh(new THREE.PlaneGeometry(0.24,5),
           new THREE.MeshBasicMaterial({color:0xf5f2e4}));
         dash.rotation.x=-Math.PI/2;dash.position.set(sd*12.2,0.03,d);g.add(dash);}
-      B(g,concrete,0.5,0.9,len,sd*15.6,0.45,0).geometry=new THREE.BoxGeometry(0.5,0.9,len,1,1,48); /* side barrier */
+      B(g,concrete,0.5,0.9,len,sd*15.6,0.45,0).geometry=new THREE.BoxGeometry(0.5,0.9,len,1,1,160); /* side barrier */
     });
     plane(g,asphalt,2.2,len,0,0.19,0); /* open median: nothing between lanes */
   })();
@@ -3721,27 +3773,27 @@ function updateNavLine(){
 (function buildWorld(){
   /* ground */
   groundMat=new THREE.MeshStandardMaterial({map:grassTexture(),roughness:1});
-  var ground=new THREE.Mesh(new THREE.PlaneGeometry(700,ROUTE_END+700,24,240),groundMat);
+  var ground=new THREE.Mesh(new THREE.PlaneGeometry(700,ROUTE_END+700,24,560),groundMat);
   ground.rotation.x=-Math.PI/2;ground.position.set(0,-0.06,-ROUTE_END/2+60);
   ground.receiveShadow=true;scene.add(ground);
 
   /* road */
   var roadMat0=new THREE.MeshStandardMaterial({map:roadTexture(),roughness:.94});
   roadMats.push(roadMat0);
-  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,ROUTE_END+240,1,440),roadMat0);
+  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,ROUTE_END+240,1,1000),roadMat0);
   road.rotation.x=-Math.PI/2;road.position.set(0,0,-ROUTE_END/2+60);
   road.receiveShadow=true;scene.add(road);
 
   /* footpaths */
   var fpMat=new THREE.MeshStandardMaterial({map:footpathTexture(),roughness:1});
   [-1,1].forEach(function(s){
-    var fp=new THREE.Mesh(new THREE.BoxGeometry(3.4,.22,ROUTE_END+240,1,1,240),fpMat);
+    var fp=new THREE.Mesh(new THREE.BoxGeometry(3.4,.22,ROUTE_END+240,1,1,560),fpMat);
     fp.position.set(s*(ROAD_W/2+1.7),.11,-ROUTE_END/2+60);fp.receiveShadow=true;scene.add(fp);
   });
 
   /* median divider with plants */
   var medMat=new THREE.MeshStandardMaterial({map:kerbTexture(),roughness:.9});
-  var med=new THREE.Mesh(new THREE.BoxGeometry(0.95,.18,ROUTE_END+240,1,1,240),medMat); /* 2.1.3: low mountable divider, crossable like real BD roads */
+  var med=new THREE.Mesh(new THREE.BoxGeometry(0.95,.18,ROUTE_END+240,1,1,560),medMat); /* 2.1.3: low mountable divider, crossable like real BD roads */
   med.position.set(0,.09,-ROUTE_END/2+60);med.receiveShadow=true;scene.add(med);
   var bushGeo=new THREE.SphereGeometry(.62,8,6);
   var bushMat=new THREE.MeshStandardMaterial({color:0x2e8b4a,roughness:1,flatShading:true});
@@ -4106,7 +4158,7 @@ function updateNavLine(){
       var tex2=(zone.type==='offroad'?dirtTex:vilTex).clone();
       tex2.needsUpdate=true;
       tex2.repeat.set(1,len/26);
-      var surf=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,len,1,Math.max(8,Math.round(len/14))),
+      var surf=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,len,1,Math.max(8,Math.round(len/4.5))),
         new THREE.MeshStandardMaterial({map:tex2,roughness:.98}));
       surf.rotation.x=-Math.PI/2;
       surf.position.set(0,0.008,-mid);
@@ -4183,7 +4235,7 @@ function updateNavLine(){
   var rtex=roadTexture();rtex.repeat.set(1,LEN/72);
   var rmat=new THREE.MeshStandardMaterial({map:rtex,roughness:.94});
   roadMats.push(rmat);
-  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,LEN,1,240),rmat);
+  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,LEN,1,900),rmat);
   road.rotation.x=-Math.PI/2;road.position.set(0,0.001,-midD);road.receiveShadow=true;scene.add(road);
   /* shoulders */
   var shMat=new THREE.MeshStandardMaterial({color:0xa39a86,roughness:1});
@@ -8569,6 +8621,25 @@ window.__dbg={setPos:function(d,x,sp){P.d=d;P.x=x;P.speed=sp;P.heading=0;
      speed:Math.round(P.speed*3.6),log:log};},
   door:function(){openDoor();},
   setHeading:function(h){P.heading=h;},
+  drive:function(o){var maxDev=0,t=0; /* 2.3.7 playthrough driver */
+    while(t<o.maxT){t+=1/30;
+      var wantH=o.wantHeading!=null?o.wantHeading:Math.max(-0.35,Math.min(0.35,((o.lane!=null?o.lane:-4.5)-P.x)*0.07));
+      keys.gas=o.gas!==false;keys.brake=!!o.brake;
+      keys.left=P.heading>wantH+0.03;keys.right=P.heading<wantH-0.03;
+      step(1/30);
+      maxDev=Math.max(maxDev,Math.abs(P.x-(o.lane!=null?o.lane:-4.5)));
+      if(o.untilD!=null&&P.d>=o.untilD)break;
+      if(o.untilXlt!=null&&P.x<=o.untilXlt)break;
+      if(o.untilXgt!=null&&P.x>=o.untilXgt)break;
+      if(o.untilHeadingLt!=null&&P.heading<=o.untilHeadingLt)break;
+      if(o.untilHeadingGt!=null&&P.heading>=o.untilHeadingGt)break;}
+    keys.gas=keys.left=keys.right=keys.brake=false;
+    return {d:Math.round(P.d),x:+P.x.toFixed(1),heading:+P.heading.toFixed(2),
+      speed:Math.round(P.speed*3.6),damage:Math.round(G.damage||0),maxDev:+maxDev.toFixed(1),t:+t.toFixed(1)};},
+  raw:function(){return {d:P.d,x:P.x,heading:P.heading,speed:P.speed,damage:G.damage||0,pax:G.pax,mode:MODE,stopIdx:G.stopIdx,atStop:atStop(),state:state};},
+  centre:function(d){return roadCentre(d);},
+  frame:function(){step(1/60);updateRoadCurve();renderer.render(scene,camera);},
+  tick:function(n){for(var i=0;i<(n||1);i++)step(1/60);},
   setDamage:function(v){G.damage=v;vehicleState.damage=v;},
   bends:function(){return ROAD_BENDS.map(function(b){return b.d;});},
   flyClip:function(){var bad=0,rects=window.__buildingRects||[];
@@ -9074,12 +9145,13 @@ function drawRoadAhead(g,W,H,range){
      the map where no crossroads exists (Safayet). Only REAL
      junctions are drawn, from the same REAL_JUNCTIONS data the
      3D world is built from. */
-  var m=roadCurveSlope(P.d),c0=roadCurveX(P.d);
+  var _c0=roadCentre(P.d),_cp=Math.cos(_c0.th),_sp=Math.sin(_c0.th);
   function pt(d){
-    var rel=d-P.d;
-    var dev=(roadCurveX(d)-c0-m*rel)*1.15;
+    var c=roadCentre(d),vx=c.x-_c0.x,vz=c.z-_c0.z;
+    var la=vx*_cp+vz*_sp,lb=vx*_sp-vz*_cp; /* lateral / ahead in road frame */
+    var dev=la*1.15;
     var x=W/2+(W*0.42)*Math.tanh(dev/(W*0.42)); /* soft-clamp: bend stays on the map */
-    var y=H-14-(rel+40)/(range+40)*(H-26);
+    var y=H-14-(lb+40)/(range+40)*(H-26);
     return [x,y];
   }
   /* road ribbon */
@@ -10197,14 +10269,14 @@ function step(dt){
         yaw=Math.sign(latDemand)*grip/Math.abs(v);
         P.vLat-=(latDemand-Math.sign(latDemand)*grip)*dt*(keys.hand?0.85:0.22); /* slides outward, gently: it must not cancel the lane change */
       }else yaw=yawDemand;
-      var _hLim=_nearJ?1.52:0.68; /* 2.3.4: at a junction the bus may turn a full 90deg into the side road */
+      var _hLim=_nearJ?1.52:0.95; /* 2.3.7 heading is relative to road tangent; an unsteered bend swings it */ /* 2.3.4: at a junction the bus may turn a full 90deg into the side road */
       P.heading=clamp(P.heading+yaw*dt,-_hLim,_hLim);
       /* caster self-centring: wheel released, the bus straightens
          into its new lane instead of angling into the kerb */
-      if(steerIn===0&&!_nearJ&&Math.abs(P.heading)<0.6)P.heading*=Math.exp(-dt*1.15*clamp(Math.abs(v)/9,0,1)); /* 2.3.4: no self-centring mid-turn at a মোড় */
+      if(steerIn===0&&!_nearJ&&Math.abs(bendRate(P.d))<0.001&&Math.abs(P.heading)<0.6)P.heading*=Math.exp(-dt*1.15*clamp(Math.abs(v)/9,0,1)); /* 2.3.4: no self-centring mid-turn at a মোড় */
     }
     var _kappa=roadCurveKappa(P.d);
-    P.vLat-=_kappa*v*Math.abs(v)*dt*0.55; /* bend pushes the bus outward */
+    P.vLat-=_kappa*v*Math.abs(v)*dt*0.2; /* bend pushes the bus outward */
     P.latAccel=v*yaw-_kappa*v*Math.abs(v)*0.55;
     /* drifting: handbrake + steering at speed slides the rear out;
        counter-steering catches it. Tall buses roll much more. */
@@ -10235,9 +10307,20 @@ function step(dt){
     /* --- integrate position along heading + lateral slide --- */
     var sinH=Math.sin(P.heading),cosH=Math.cos(P.heading);
     var prevX=P.x;
-    P.x+=(v*sinH+P.vLat*cosH)*dt-bendSlope(P.d)*v*dt*0.6; /* 2.3.5 L-bend: road turns, steer with it or run wide */
+    var _th0=roadYawAt(P.d);
+    /* 2.3.7: heading is relative to the road tangent. The road
+       turning under the bus is applied after d integrates, so the
+       driver must steer with the bend; no sideways shove, no
+       speed-scrub trap, no diagonal stretch. */
+    P.x+=(v*sinH+P.vLat*cosH)*dt;
+    if(Math.abs(bendRate(P.d))>0.001&&Math.abs(P.heading)>0.55&&Math.abs(v)>3){
+      P.speed*=1-0.25*dt;
+      if(G.scrapeCool<=0){G.scrapeCool=3;
+        toast('বাঁকে স্টিয়ারিং ঘোরাও! আস্তে চালাও',1600);}
+    }
     var prevD=P.d;
     P.d=clamp(P.d+(v*cosH-P.vLat*sinH)*dt,routeStartD-6,ROUTE_END+40);
+    P.heading-=(roadYawAt(P.d)-_th0); /* road turned under the bus */
 
     /* --- barriers: footpath kerb (left) and median divider (right) --- */
     var _junc=(typeof junctionNear==='function')?junctionNear(P.d,34):null;
@@ -10261,7 +10344,7 @@ function step(dt){
       if(P.vLat<0)P.vLat*=-0.25;
       if(P.heading<0)P.speed*=1-0.55*dt;if(!_sideRoad)P.heading=Math.max(P.heading,-0.04);
       if(_leftLimit>=-7.55&&Math.abs(v)>3&&G.scrapeCool<=0){G.scrapeCool=2.5;G.shake=reduced?0:Math.max(G.shake,0.3);
-        G.damage=Math.min(100,(G.damage||0)+1);vehicleState.damage=G.damage;
+        if(Math.abs(v)>7){G.damage=Math.min(100,(G.damage||0)+0.35);vehicleState.damage=G.damage;} /* 2.3.7 kerb scrape no longer eats health to 0 */
         scrapeSound();toast('ফুটপাতে ঘষা লাগলো! সাবধানে',1500);}
     }
     /* 2.1.3: the divider is crossable — Bangladeshi wrong-side
@@ -10303,14 +10386,22 @@ function step(dt){
     /* --- 2.3.5 side-road corridor: bus turned into a মোড় side
        road must stay on its asphalt. Walls slide, never trap:
        d is clamped to the cross-road width, heading eases back
-       toward the side-road direction, speed bleeds only gently. */
+       toward the side-road direction, speed bleeds only gently.
+       2.3.6 fix (headless sim): the heading ease fought the
+       driver's U-turn back to the main road — steering right
+       from heading -1.52 equilibrated at -1.38 against the wall
+       and the bus slid to x=-58 stuck. While the driver steers
+       back toward the main-road heading, no ease: the d clamp
+       alone keeps the bus on the asphalt and the turn completes. */
     var _corrJ=(typeof realJunctionNear==='function')?realJunctionNear(P.d,95):null;
     if(_corrJ&&Math.abs(P.x)>9){
-      var _dOff=P.d-_corrJ.d,_dLim=7.7;
+      var _dOff=P.d-_corrJ.d,_dLim=8.8;
       if(Math.abs(_dOff)>_dLim){
         P.d=_corrJ.d+Math.sign(_dOff)*_dLim;
         var _pure=(Math.sin(P.heading)>=0?1:-1)*1.52;
-        P.heading+=(_pure-P.heading)*Math.min(1,dt*3.2);
+        var _turningBack=steerIn!==0&&Math.sign(steerIn)!==Math.sign(P.heading);
+        if(!_turningBack)
+          P.heading+=(_pure-P.heading)*Math.min(1,dt*3.2);
         P.speed*=1-0.55*dt;
         if(Math.abs(v)>4&&G.scrapeCool<=0){G.scrapeCool=2.5;
           scrapeSound();toast('দেয়ালে ঘষা লাগলো! রাস্তায় থাকো',1500);}
@@ -10688,7 +10779,7 @@ function step(dt){
         if(bauli.on&&t.mass>6000){bauli.on=false;bauli.cool=0.9;bauli.sway=1;}
       }
       if(impact>2.4&&t.hitCool<=0){
-        t.hitCool=2.5;G.crashes++;G.damage=Math.min(100,(G.damage||0)+impact*2.4);vehicleState.damage=G.damage;saveGame();
+        t.hitCool=2.5;G.crashes++;G.damage=Math.min(100,(G.damage||0)+Math.min(6,impact*1.1)); /* 2.3.7 one hit must not kill health */vehicleState.damage=G.damage;saveGame();
         var fine=Math.min(300,50+Math.round(impact*18));
         G.taka=Math.max(0,G.taka-fine);
         G.shake=reduced?0:clamp(impact/9,0.3,1);
@@ -10831,7 +10922,7 @@ function step(dt){
     var headEase=Math.min(1,dt*11);
     headYaw+=(headYawT-headYaw)*headEase;
     headPitch+=(headPitchT-headPitch)*headEase;
-    var roadYaw=roadYawAt(P.d),roadPitch=roadHillSlope(P.d);
+    var roadYaw=0,roadPitch=roadHillSlope(P.d); /* 2.3.7 shader renders in road frame */
     var sinH2=Math.sin(P.heading+roadYaw),cosH2=Math.cos(P.heading+roadYaw);
     /* local eye position (x right, z toward rear), leaning a little
        into the head turn like a real neck pivot */
@@ -10845,7 +10936,7 @@ function step(dt){
       P.x+lx*cosH2-lz*sinH2,
       eyeY,
       -P.d+lx*sinH2+lz*cosH2);
-    var lookAng=P.heading+roadYaw+headYaw; /* 2.3.6 steering never turns camera */
+    var lookAng=P.heading+headYaw; /* 2.3.6 steering never turns camera */
     lookAt=new THREE.Vector3(
       camPos.x+Math.sin(lookAng)*34,
       eyeY+Math.tan(headPitch-0.045)*34+P.pitch*20+roadPitch*30,
@@ -10857,7 +10948,7 @@ function step(dt){
     orbitAz+=(orbitAzT-orbitAz)*ease;
     orbitEl+=(orbitElT-orbitEl)*ease;
     orbitDist+=(orbitDistT-orbitDist)*ease;
-    var sinH3=Math.sin(P.heading+roadYawAt(P.d)),cosH3=Math.cos(P.heading+roadYawAt(P.d));
+    var sinH3=Math.sin(P.heading),cosH3=Math.cos(P.heading);
     var ce=Math.cos(orbitEl);
     var ox=Math.sin(orbitAz)*ce*orbitDist;
     var oz=Math.cos(orbitAz)*ce*orbitDist;
@@ -10870,7 +10961,7 @@ function step(dt){
   }else{
     var back=[15.5,10.5,0,4][G.camMode],up=[6.4,4.2,0,30][G.camMode],ahead=[13,11,0,2][G.camMode];
     var hf=G.camMode===3?0:0.55;
-    var camYaw=roadYawAt(P.d);
+    var camYaw=0; /* 2.3.7 road frame */
     targetPos=new THREE.Vector3(
       P.x-Math.sin(P.heading*hf+camYaw)*back,up+roadHillSlope(P.d)*-back*0.4,-P.d+Math.cos(P.heading*hf+camYaw)*back); /* 2.3.5: behind the BUS heading — on a side road the camera stays on that road, not inside buildings */
     lookAt=new THREE.Vector3(
@@ -12622,7 +12713,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.3.6';
+var GAME_VER='2.3.7';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
