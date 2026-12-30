@@ -677,7 +677,7 @@
   }
 </style>
 </head>
-<body>
+<body><div id="bootScreen" style="position:fixed;inset:0;z-index:999;background:#0d2b1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif"><div style="font-size:54px">🚌</div><div style="font-size:20px;font-weight:700">ঢাকা বাস ড্রাইভার</div><div style="font-size:14px;opacity:.85">লোড হচ্ছে…</div></div>
 <div id="game"></div>
 
 <div id="hud" class="hidden">
@@ -2434,9 +2434,9 @@ var potholeList=[]; /* {d,x,r} on the player's carriageway */
 var ROUGH_ZONES=[[420,475],[1045,1115],[1555,1625],[2045,2105],[3290,3360],[4590,4665]];
 /* stretches where the highway gives up: dirt offroad + village roads */
 var SURFACE_ZONES=[
-  {type:'offroad',d0:3200,d1:3350,label:'অফরোড'},
+  {type:'offroad',d0:3190,d1:3285,label:'অফরোড'}, /* before steel bridge, not on it */
   {type:'village',d0:3980,d1:4240,label:'গ্রামের রাস্তা'},
-  {type:'offroad',d0:4680,d1:4840,label:'অফরোড'},
+  {type:'offroad',d0:4260,d1:4420,label:'অফরোড'}, /* before flyover, not on its deck */
   {type:'village',d0:5050,d1:5320,label:'গ্রামের রাস্তা'}
 ];
 function surfaceAt(d){
@@ -2733,15 +2733,25 @@ function villageTexture(){
 /* ================= world ================= */
 var ROAD_W=18;
 
-/* ===== winding road (2.3.0): physics stays in road coordinates
+/* ===== winding road (2.3.1): physics stays in road coordinates
    (d along the road, x across it); the world is bent in the vertex
-   shader around the bus, tangent-aligned at the bus, so traffic,
-   stops, signboards and places all follow the same S-bends and
-   gentle hills with no per-object cost. Steering matters: bends
-   push the bus outward and hills eat the pull. */
-function roadCurveX(d){return 30*Math.sin(d*0.0028)+16*Math.sin(d*0.0075+1.7)+8*Math.sin(d*0.016+0.6);}
-function roadCurveSlope(d){return 30*0.0028*Math.cos(d*0.0028)+16*0.0075*Math.cos(d*0.0075+1.7)+8*0.016*Math.cos(d*0.016+0.6);}
-function roadCurveKappa(d){return -(30*0.0028*0.0028*Math.sin(d*0.0028)+16*0.0075*0.0075*Math.sin(d*0.0075+1.7)+8*0.016*0.016*Math.sin(d*0.016+0.6));}
+   shader around the bus so traffic, stops, signboards and places
+   all follow the same S-bends and hills with no per-object cost.
+   2.3.0 looked straight on the phone: tangent alignment left only
+   ~2.4 m of bend in the first 60 m (fog hides the rest). Now the
+   centreline itself curves hard (kappa RMS 0.0036 vs 0.0016, mean
+   13 m of bend 100 m ahead, heading swings ~13 deg per 200 m) and
+   the shader uses the ABSOLUTE offset from the bus, with the
+   camera yawed/pitched onto the road heading — so a bend is
+   visible ahead almost all the time, from the first seconds.
+   Absolute height also fixes the flyover glitch ("মাটির নিচে
+   যায়"): tangent extrapolation lifted the ground BEHIND the bus
+   up to 7 m over it on the ramp; now the ground behind stays
+   below the deck and the bus rides the ramp surface. */
+function roadCurveX(d){return 25*Math.sin(d*0.006+0.9)+14*Math.sin(d*0.0135+1.7)+6*Math.sin(d*0.028+0.6);}
+function roadCurveSlope(d){return 25*0.006*Math.cos(d*0.006+0.9)+14*0.0135*Math.cos(d*0.0135+1.7)+6*0.028*Math.cos(d*0.028+0.6);}
+function roadCurveKappa(d){return -(25*0.006*0.006*Math.sin(d*0.006+0.9)+14*0.0135*0.0135*Math.sin(d*0.0135+1.7)+6*0.028*0.028*Math.sin(d*0.028+0.6));}
+function roadYawAt(d){return Math.atan(roadCurveSlope(d));}
 function roadHillY(d){return 4*Math.sin(d*0.003+2)+2*Math.sin(d*0.008+0.4)+(typeof flyoverY==='function'?flyoverY(d):0);}
 function roadHillSlope(d){return (roadHillY(d+3)-roadHillY(d-3))/6;}
 var CURVE_U={uCurveD:{value:0},uCurveC:{value:roadCurveX(0)},uCurveM:{value:roadCurveSlope(0)},
@@ -2755,19 +2765,19 @@ function curvePatchMaterial(mat){
     Object.assign(shader.uniforms,CURVE_U);
     shader.vertexShader=('uniform float uCurveD;uniform float uCurveC;uniform float uCurveM;'+
       'uniform float uHillC;uniform float uHillM;uniform float uCurveOn;uniform float uBranchShift;\n'+
-      'float rcX(float d){return 30.0*sin(d*0.0028)+16.0*sin(d*0.0075+1.7)+8.0*sin(d*0.016+0.6);}\n'+
+      'float rcX(float d){return 25.0*sin(d*0.006+0.9)+14.0*sin(d*0.0135+1.7)+6.0*sin(d*0.028+0.6);}\n'+
       'float rcY(float d){float fo=0.0;if(d>4480.0&&d<4960.0){float up=clamp((d-4480.0)/170.0,0.0,1.0);float dn=clamp((4960.0-d)/170.0,0.0,1.0);float k=min(up,dn);k=k*k*(3.0-2.0*k);fo=7.0*k;}return 4.0*sin(d*0.003+2.0)+2.0*sin(d*0.008+0.4)+fo;}\n')+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
       ['vec4 wp4=vec4(transformed,1.0);',
        '#ifdef USE_INSTANCING','wp4=instanceMatrix*wp4;','#endif',
        'wp4=modelMatrix*wp4;',
        'float bd=-wp4.z;float dd=bd-uCurveD;',
-       'wp4.x+=(rcX(bd)-uCurveC-uCurveM*dd)*uCurveOn+uBranchShift;',
-       'wp4.y+=(rcY(bd)-uHillC-uHillM*dd)*uCurveOn;',
+       'wp4.x+=(rcX(bd)-uCurveC)*uCurveOn+uBranchShift;',
+       'wp4.y+=(rcY(bd)-uHillC)*uCurveOn;',
        'vec4 mvPosition=viewMatrix*wp4;',
        'gl_Position=projectionMatrix*mvPosition;'].join('\n'));
   };
-  mat.customProgramCacheKey=function(){return 'roadcurve1';};
+  mat.customProgramCacheKey=function(){return 'roadcurve2';};
   mat.needsUpdate=true;
 }
 function patchCurveMaterials(){
@@ -2837,7 +2847,7 @@ function buildServicePlaces(){
     function B(mat,sx,sy,sz,x,y,z){var m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
       m.position.set(x,y,z);grp.add(m);return m;}
     /* apron: drive-in concrete from the road edge to the building */
-    var apron=new THREE.Mesh(new THREE.PlaneGeometry(11,44),apronMat);
+    var apron=new THREE.Mesh(new THREE.PlaneGeometry(11,44,1,4),apronMat);
     apron.rotation.x=-Math.PI/2;apron.position.set(-13.6,0.02,0);apron.receiveShadow=true;grp.add(apron);
     var lineMat=new THREE.MeshBasicMaterial({color:0xffd75e});
     [-19,-8.2].forEach(function(x){
@@ -2946,7 +2956,7 @@ function buildRoadVariety(){
     if(typeof cullList!=='undefined')cullList.push({o:g,z:-d,half:60});return g;}
   function B(g,mat,sx,sy,sz,x,y,z){var m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
     m.position.set(x,y,z);g.add(m);return m;}
-  function plane(g,mat,w,l,x,y,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,l,1,24),mat);
+  function plane(g,mat,w,l,x,y,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,l,1,Math.max(24,Math.round(l/13))),mat);
     m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;g.add(m);return m;}
 
   /* --- wide highway: extra lanes both sides, open median --- */
@@ -2954,14 +2964,14 @@ function buildRoadVariety(){
     var g=grpAt(2830),len=720;
     [-1,1].forEach(function(sd){
       plane(g,asphalt,6.4,len,sd*12.2,0.012,0);
-      var edge=new THREE.Mesh(new THREE.PlaneGeometry(0.3,len,1,24),
+      var edge=new THREE.Mesh(new THREE.PlaneGeometry(0.3,len,1,48),
         new THREE.MeshBasicMaterial({color:0xf5f2e4}));
       edge.rotation.x=-Math.PI/2;edge.position.set(sd*15.1,0.03,0);g.add(edge);
       for(var d=-len/2;d<len/2;d+=18){
         var dash=new THREE.Mesh(new THREE.PlaneGeometry(0.24,5),
           new THREE.MeshBasicMaterial({color:0xf5f2e4}));
         dash.rotation.x=-Math.PI/2;dash.position.set(sd*12.2,0.03,d);g.add(dash);}
-      B(g,concrete,0.5,0.9,len,sd*15.6,0.45,0); /* side barrier */
+      B(g,concrete,0.5,0.9,len,sd*15.6,0.45,0).geometry=new THREE.BoxGeometry(0.5,0.9,len,1,1,48); /* side barrier */
     });
     plane(g,asphalt,2.2,len,0,0.19,0); /* open median: nothing between lanes */
   })();
@@ -3003,7 +3013,7 @@ function buildRoadVariety(){
     var g=grpAt(4720),len=500;
     plane(g,asphalt,30,len,0,-7.2,0);          /* road far below */
     [-1,1].forEach(function(sd){
-      B(g,concrete,0.6,1.15,len,sd*9.3,0.58,0); /* parapet */
+      B(g,concrete,0.6,1.15,len,sd*9.3,0.58,0).geometry=new THREE.BoxGeometry(0.6,1.15,len,1,1,40); /* parapet */
       for(var z=-len/2+20;z<len/2;z+=55){
         var pil=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,7.4,10),concrete);
         pil.position.set(sd*10.6,-3.6,z);g.add(pil);
@@ -3019,7 +3029,7 @@ function buildRoadVariety(){
   /* --- full median: trees, lamps, barrier, tea stall + people --- */
   (function(){
     var g=grpAt(3830),len=320;
-    B(g,new THREE.MeshStandardMaterial({color:0x3f7d33,roughness:1}),3.4,0.5,len,0,0.25,0);
+    B(g,new THREE.MeshStandardMaterial({color:0x3f7d33,roughness:1}),3.4,0.5,len,0,0.25,0).geometry=new THREE.BoxGeometry(3.4,0.5,len,1,1,24);
     var trunkM=new THREE.MeshStandardMaterial({color:0x5d4630,roughness:1});
     var leafM=new THREE.MeshStandardMaterial({color:0x2e8b4a,roughness:1,flatShading:true});
     for(var z=-len/2+12;z<len/2;z+=26){
@@ -3121,7 +3131,7 @@ function buildRoadSigns(){
   /* before sharp bends (real curvature of the winding road) */
   var lastCurve=-999;
   for(var d=260;d<5450;d+=60){
-    if(Math.abs(roadCurveKappa(d))>0.0017&&d-lastCurve>380){
+    if(Math.abs(roadCurveKappa(d))>0.0038&&d-lastCurve>380){
       sign(Math.max(60,d-70),'সামনে বাঁক','warn');lastCurve=d;
     }
   }
@@ -3226,7 +3236,7 @@ function buildRoadNetwork(){
     var cross=new THREE.Mesh(new THREE.PlaneGeometry(150,15,24,1),asphalt);
     cross.rotation.x=-Math.PI/2;cross.position.y=0.014;cross.receiveShadow=true;grp.add(cross);
     /* branch road: ribbon curving left and rejoining ahead */
-    var seg=44,pos=[],idx=[],uv=[];
+    var seg=72,pos=[],idx=[],uv=[];
     for(var i=0;i<=seg;i++){
       var dd=j.d+j.branch*i/seg;
       var cx=branchOffsetAt(dd);
@@ -3348,7 +3358,7 @@ function updateNavLine(){
   /* road */
   var roadMat0=new THREE.MeshStandardMaterial({map:roadTexture(),roughness:.94});
   roadMats.push(roadMat0);
-  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,ROUTE_END+240,1,280),roadMat0);
+  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,ROUTE_END+240,1,440),roadMat0);
   road.rotation.x=-Math.PI/2;road.position.set(0,0,-ROUTE_END/2+60);
   road.receiveShadow=true;scene.add(road);
 
@@ -3380,7 +3390,7 @@ function updateNavLine(){
   var crossMat=new THREE.MeshStandardMaterial({color:0x34373a,roughness:.97});
   var zebraMat=new THREE.MeshBasicMaterial({color:0xd8d4c2,transparent:true,opacity:.62}); /* worn paint */
   [300,760,1220,1680,2140].forEach(function(d){
-    var cr=new THREE.Mesh(new THREE.PlaneGeometry(150,13),crossMat);
+    var cr=new THREE.Mesh(new THREE.PlaneGeometry(150,13,24,1),crossMat);
     cr.rotation.x=-Math.PI/2;cr.position.set(0,.012,-d);cr.receiveShadow=true;scene.add(cr);
     for(var zx=-7.5;zx<=7.5;zx+=2.2){
       var zb=new THREE.Mesh(new THREE.PlaneGeometry(1.2,3.4),zebraMat);
@@ -3720,7 +3730,7 @@ function updateNavLine(){
       var tex2=(zone.type==='offroad'?dirtTex:vilTex).clone();
       tex2.needsUpdate=true;
       tex2.repeat.set(1,len/26);
-      var surf=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,len),
+      var surf=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,len,1,Math.max(8,Math.round(len/14))),
         new THREE.MeshStandardMaterial({map:tex2,roughness:.98}));
       surf.rotation.x=-Math.PI/2;
       surf.position.set(0,0.008,-mid);
@@ -3792,17 +3802,17 @@ function updateNavLine(){
     scl.set(sx||1,sy||1,sz||1);m4.compose(pos,q,scl);mesh.setMatrixAt(i,m4);
   }
   /* ground + road continuation */
-  var gnd=new THREE.Mesh(new THREE.PlaneGeometry(900,LEN+500),groundMat);
+  var gnd=new THREE.Mesh(new THREE.PlaneGeometry(900,LEN+500,1,220),groundMat);
   gnd.rotation.x=-Math.PI/2;gnd.position.set(0,-0.07,-midD);gnd.receiveShadow=true;scene.add(gnd);
   var rtex=roadTexture();rtex.repeat.set(1,LEN/72);
   var rmat=new THREE.MeshStandardMaterial({map:rtex,roughness:.94});
   roadMats.push(rmat);
-  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,LEN),rmat);
+  var road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W,LEN,1,240),rmat);
   road.rotation.x=-Math.PI/2;road.position.set(0,0.001,-midD);road.receiveShadow=true;scene.add(road);
   /* shoulders */
   var shMat=new THREE.MeshStandardMaterial({color:0xa39a86,roughness:1});
   [-1,1].forEach(function(sd){
-    var sh=new THREE.Mesh(new THREE.BoxGeometry(2.6,.16,LEN),shMat);
+    var sh=new THREE.Mesh(new THREE.BoxGeometry(2.6,.16,LEN,1,1,180),shMat);
     sh.position.set(sd*(ROAD_W/2+1.3),.08,-midD);sh.receiveShadow=true;scene.add(sh);
   });
   /* median + bushes, in segments that skip the offroad/village stretches
@@ -3815,7 +3825,7 @@ function updateNavLine(){
   for(var se=0;se<segEdges.length;se+=2){
     var s0=segEdges[se],s1=segEdges[se+1],sLen=s1-s0;
     if(sLen<4)continue;
-    var med=new THREE.Mesh(new THREE.BoxGeometry(0.95,.18,sLen),medMat); /* 2.1.3: low mountable divider */
+    var med=new THREE.Mesh(new THREE.BoxGeometry(0.95,.18,sLen,1,1,Math.max(2,Math.round(sLen/16))),medMat); /* 2.1.3: low mountable divider */
     med.position.set(0,.09,-(s0+s1)/2);scene.add(med);
     [-1,1].forEach(function(sd){
       var rail=new THREE.Mesh(new THREE.BoxGeometry(.09,.34,sLen),railMat);
@@ -3970,10 +3980,10 @@ function updateNavLine(){
     scene.add(g);
   })();
   /* Cox's Bazar: sand + sea past the final stop */
-  var sand=new THREE.Mesh(new THREE.PlaneGeometry(420,340),
+  var sand=new THREE.Mesh(new THREE.PlaneGeometry(420,340,1,28),
     new THREE.MeshStandardMaterial({color:0xe6d3a3,roughness:1}));
   sand.rotation.x=-Math.PI/2;sand.position.set(0,-0.04,-5720);scene.add(sand);
-  var sea=new THREE.Mesh(new THREE.PlaneGeometry(900,420),
+  var sea=new THREE.Mesh(new THREE.PlaneGeometry(900,420,1,32),
     new THREE.MeshStandardMaterial({color:0x1f7fa8,roughness:.18,metalness:.35}));
   sea.rotation.x=-Math.PI/2;sea.position.set(0,-0.02,-6060);scene.add(sea);
   var umbCols=[0xf42a41,0xffb400,0x2f7fc4,0x19a37d];
@@ -4050,9 +4060,9 @@ function routeSignTexture(lines,bg,fg){
 
   /* coast: sand strip + sea on the right, umbrellas, palms */
   var g=group('coast');
-  var sand=new THREE.Mesh(new THREE.PlaneGeometry(120,3300),mat(0xe6d3a3));
+  var sand=new THREE.Mesh(new THREE.PlaneGeometry(120,3300,1,200),mat(0xe6d3a3));
   sand.rotation.x=-Math.PI/2;sand.position.set(72,-0.03,-4000);g.add(sand);
-  var sea=new THREE.Mesh(new THREE.PlaneGeometry(260,3300),
+  var sea=new THREE.Mesh(new THREE.PlaneGeometry(260,3300,1,200),
     new THREE.MeshStandardMaterial({color:0x1f7fa8,roughness:.18,metalness:.35}));
   sea.rotation.x=-Math.PI/2;sea.position.set(210,-0.01,-4000);g.add(sea);
   g.add(inst(cone,mat(0xf42a41,.85),
@@ -4081,7 +4091,7 @@ function routeSignTexture(lines,bg,fg){
   /* padma / jamuna: long bridge truss over a wide river band */
   ['padma','jamuna'].forEach(function(name){
     var gg=group(name);
-    var river=new THREE.Mesh(new THREE.PlaneGeometry(900,760),
+    var river=new THREE.Mesh(new THREE.PlaneGeometry(900,760,1,56),
       new THREE.MeshStandardMaterial({color:0x2e7fa8,roughness:.2,metalness:.3}));
     river.rotation.x=-Math.PI/2;river.position.set(0,-0.5,-3850);gg.add(river);
     var steel=mat(0x8d99a3,.45);
@@ -4101,14 +4111,14 @@ function routeSignTexture(lines,bg,fg){
     /* beams scaled via geometry instead: long thin boxes */
     beamMesh.geometry=new THREE.BoxGeometry(0.22,0.22,52);
     gg.add(beamMesh);
-    var deck=new THREE.Mesh(new THREE.BoxGeometry(23,0.5,760),mat(0x9aa0a3,.9));
+    var deck=new THREE.Mesh(new THREE.BoxGeometry(23,0.5,760,1,1,56),mat(0x9aa0a3,.9));
     deck.position.set(0,0.28,-3850);gg.add(deck);
   });
 
   /* haor: water both sides + boats */
   g=group('haor');
   [-1,1].forEach(function(sd){
-    var w=new THREE.Mesh(new THREE.PlaneGeometry(220,3300),
+    var w=new THREE.Mesh(new THREE.PlaneGeometry(220,3300,1,200),
       new THREE.MeshStandardMaterial({color:0x3d8fb5,roughness:.22,metalness:.3}));
     w.rotation.x=-Math.PI/2;w.position.set(sd*125,-0.02,-4000);g.add(w);
   });
@@ -4143,7 +4153,7 @@ function routeSignTexture(lines,bg,fg){
   /* river: ferry ghat boats + launch shapes */
   g=group('river');
   [-1,1].forEach(function(sd){
-    var w=new THREE.Mesh(new THREE.PlaneGeometry(150,3300),
+    var w=new THREE.Mesh(new THREE.PlaneGeometry(150,3300,1,200),
       new THREE.MeshStandardMaterial({color:0x35779e,roughness:.22,metalness:.3}));
     w.rotation.x=-Math.PI/2;w.position.set(sd*92,-0.02,-4000);g.add(w);
   });
@@ -8666,7 +8676,8 @@ function drawRoadAhead(g,W,H,range){
   var m=roadCurveSlope(P.d),c0=roadCurveX(P.d);
   function pt(d){
     var rel=d-P.d;
-    var x=W/2+(roadCurveX(d)-c0-m*rel)*1.15;
+    var dev=(roadCurveX(d)-c0-m*rel)*1.15;
+    var x=W/2+(W*0.42)*Math.tanh(dev/(W*0.42)); /* soft-clamp: bend stays on the map */
     var y=H-14-(rel+40)/(range+40)*(H-26);
     return [x,y];
   }
@@ -10351,7 +10362,8 @@ function step(dt){
     var headEase=Math.min(1,dt*11);
     headYaw+=(headYawT-headYaw)*headEase;
     headPitch+=(headPitchT-headPitch)*headEase;
-    var sinH2=Math.sin(P.heading),cosH2=Math.cos(P.heading);
+    var roadYaw=roadYawAt(P.d),roadPitch=roadHillSlope(P.d);
+    var sinH2=Math.sin(P.heading+roadYaw),cosH2=Math.cos(P.heading+roadYaw);
     /* local eye position (x right, z toward rear), leaning a little
        into the head turn like a real neck pivot */
     var lx=0.62+Math.sin(headYaw)*0.14;
@@ -10364,10 +10376,10 @@ function step(dt){
       P.x+lx*cosH2-lz*sinH2,
       eyeY,
       -P.d+lx*sinH2+lz*cosH2);
-    var lookAng=P.heading+P.steer*0.3+headYaw;
+    var lookAng=P.heading+roadYaw+P.steer*0.3+headYaw;
     lookAt=new THREE.Vector3(
       camPos.x+Math.sin(lookAng)*34,
-      eyeY+Math.tan(headPitch-0.045)*34+P.pitch*20,
+      eyeY+Math.tan(headPitch-0.045)*34+P.pitch*20+roadPitch*30,
       camPos.z-Math.cos(lookAng)*34);
     targetPos=camPos;
   }else if(G.camMode===4){
@@ -10376,7 +10388,7 @@ function step(dt){
     orbitAz+=(orbitAzT-orbitAz)*ease;
     orbitEl+=(orbitElT-orbitEl)*ease;
     orbitDist+=(orbitDistT-orbitDist)*ease;
-    var sinH3=Math.sin(P.heading),cosH3=Math.cos(P.heading);
+    var sinH3=Math.sin(P.heading+roadYawAt(P.d)),cosH3=Math.cos(P.heading+roadYawAt(P.d));
     var ce=Math.cos(orbitEl);
     var ox=Math.sin(orbitAz)*ce*orbitDist;
     var oz=Math.cos(orbitAz)*ce*orbitDist;
@@ -10389,10 +10401,11 @@ function step(dt){
   }else{
     var back=[15.5,10.5,0,4][G.camMode],up=[6.4,4.2,0,30][G.camMode],ahead=[13,11,0,2][G.camMode];
     var hf=G.camMode===3?0:0.55;
+    var camYaw=roadYawAt(P.d);
     targetPos=new THREE.Vector3(
-      P.x*0.72-Math.sin(P.heading)*back*hf,up,-P.d+Math.cos(P.heading*hf)*back);
+      P.x*0.72-Math.sin(P.heading*hf+camYaw)*back,up+roadHillSlope(P.d)*-back*0.4,-P.d+Math.cos(P.heading*hf+camYaw)*back);
     lookAt=new THREE.Vector3(
-      P.x*0.9+Math.sin(P.heading)*ahead*0.7,1.6,-P.d-Math.cos(P.heading)*ahead);
+      P.x*0.9+Math.sin(P.heading+camYaw)*ahead*0.7,1.6+roadHillSlope(P.d)*ahead,-P.d-Math.cos(P.heading+camYaw)*ahead);
     camPos.lerp(targetPos,Math.min(1,dt*(G.camMode===3?3.2:4.6)));
   }
   if(ud.shield)ud.shield.visible=G.camMode!==2||state==='menu'||state==='finished';
@@ -11901,9 +11914,14 @@ function importRecoveryCode(code){
   if(!save)return 'কোডের ভেতরে সেভ পাওয়া যায়নি।';
   if(payload.u&&payload.u!=='__guest__'){
     var accounts=readAccounts();
-    if(accounts[payload.u]&&accounts[payload.u].hash!==payload.hash&&
-       !window.confirm('এই ফোনে “'+payload.name+'” নামে আরেকটা অ্যাকাউন্ট আছে। কোডের অ্যাকাউন্ট দিয়ে বদলে দেবে?'))
-      return 'বাতিল করা হয়েছে।';
+    if(accounts[payload.u]&&accounts[payload.u].hash!==payload.hash){
+      /* in-page two-step confirm (no browser dialog in the shell) */
+      if(window.__recoverReplace!==payload.u){
+        window.__recoverReplace=payload.u;
+        return 'এই ফোনে “'+payload.name+'” নামে আরেকটা অ্যাকাউন্ট আছে। কোডের অ্যাকাউন্ট দিয়ে বদলাতে আবার বাটনটা চাপো।';
+      }
+      window.__recoverReplace=null;
+    }
     accounts[payload.u]={name:payload.name||payload.u,
       salt:payload.salt,hash:payload.hash,iter:payload.iter||1000};
     writeAccounts(accounts);
@@ -12114,7 +12132,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.3.0';
+var GAME_VER='2.3.1';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
@@ -12789,6 +12807,11 @@ function frame(){
       camPos.set(P.x,6.4,-P.d+15.5);
       /* preset untouched: recovery fixes position only */
     }
+    if((state==='playing'||state==='boarding')&&
+       (!isFinite(P.x)||Math.abs(P.x)>60||!isFinite(P.speed))){
+      P.x=-4.5;P.heading=0;P.vLat=0;P.speed=Math.min(Math.abs(P.speed)||0,8);
+      camPos.set(P.x,6.4,-P.d+15.5);
+    }
     updateRoadCurve();
     if((_shadowTick%180)===0)patchCurveMaterials();
     try{updateLiveMirrors();}
@@ -12881,5 +12904,5 @@ frame();
 window.__bootOk=true;
 })();
 </script>
-</body>
+<script>window.addEventListener('load',function(){setTimeout(function(){var b=document.getElementById('bootScreen');if(b)b.remove();},350);});setTimeout(function(){var b=document.getElementById('bootScreen');if(b)b.remove();},9000);</script></body>
 </html>
