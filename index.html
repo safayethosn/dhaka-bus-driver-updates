@@ -3494,8 +3494,8 @@ function updateJunctions(dt){
   junctionCars.forEach(function(c){
     /* yield only when bus is inside the junction box and the car
        has not entered it yet — otherwise it drives across */
-    var busInBox=playing&&Math.abs(P.d-c.j.d)<15;
-    var approaching=(c.dir>0&&c.x<-13&&c.x>-30)||(c.dir<0&&c.x>13&&c.x<30);
+    var busInBox=playing&&Math.abs(P.d-c.j.d)<17&&Math.abs(P.x)<20;
+    var approaching=(c.dir>0&&c.x<-12&&c.x>-42)||(c.dir<0&&c.x>12&&c.x<42);
     if(!(busInBox&&approaching)){
       c.x+=c.dir*c.speed*dt;
       if(c.x>64)c.x=-64;
@@ -3503,6 +3503,124 @@ function updateJunctions(dt){
     }
     c.grp.position.x=c.x;
     c.grp.rotation.y=c.dir>0?0:Math.PI;
+  });
+}
+
+
+/* ===== 2.3.4 BIG winding Dhaka flyovers (Safayet: "ঢাকার রাস্তায় বড়
+   বড় ঘুরানো প্যাঁচানো ফ্লাইওভার রাখো") — sweeping curved decks with a
+   loop ramp, pillars, guardrails and cars driving on top, Moghbazar/
+   Kuril feel, original layout. Visual only: ramps land beside the
+   road behind barriers, the bus drives UNDER them. ===== */
+var flyoverCars=[];
+var DHAKA_FLYOVERS=[
+ {d:1020,name:'মগবাজার ফ্লাইওভার',flip:1},
+ {d:1920,name:'কুড়িল ফ্লাইওভার',flip:-1},
+ {d:2380,name:'মেয়র হানিফ ফ্লাইওভার',flip:1}
+];
+function buildDhakaFlyovers(){
+  var deckM=new THREE.MeshStandardMaterial({color:0x3a3e42,roughness:.95});
+  var concM=new THREE.MeshStandardMaterial({color:0xb4b8ba,roughness:.9});
+  var railM=new THREE.MeshStandardMaterial({color:0xd8dde2,roughness:.5,metalness:.5});
+  var stripeM=new THREE.MeshBasicMaterial({color:0xffd75e});
+  var carCols=[0xd92b3a,0x2456a8,0xf2f2f2,0x2e8b4a,0xf2b705,0x7d4fa3];
+  function ribbon(grp,pts,width){
+    for(var i=0;i<pts.length-1;i++){
+      var a=pts[i],b=pts[i+1];
+      var dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+      var len=Math.sqrt(dx*dx+dz*dz)+0.4;
+      var seg=new THREE.Mesh(new THREE.BoxGeometry(width,0.75,len),deckM);
+      seg.position.set((a.x+b.x)/2,(a.y+b.y)/2-0.38,(a.z+b.z)/2);
+      seg.rotation.y=Math.atan2(dx,dz);
+      seg.rotation.x=-Math.atan2(dy,len)*Math.cos(seg.rotation.y);
+      seg.castShadow=true;seg.receiveShadow=true;grp.add(seg);
+      /* guardrails both edges */
+      var px=Math.cos(seg.rotation.y),pz=-Math.sin(seg.rotation.y);
+      [-1,1].forEach(function(sd){
+        var rail=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.85,len),concM);
+        rail.position.set(seg.position.x+px*sd*(width/2-0.15),
+          seg.position.y+0.75,seg.position.z+pz*sd*(width/2-0.15));
+        rail.rotation.y=seg.rotation.y;grp.add(rail);
+        var top=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.12,len),railM);
+        top.position.set(rail.position.x,rail.position.y+0.48,rail.position.z);
+        top.rotation.y=seg.rotation.y;grp.add(top);
+      });
+      /* centre dashes on the deck */
+      if(i%2===0){
+        var dash=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.06,2.6),stripeM);
+        dash.position.set(seg.position.x,seg.position.y+0.42,seg.position.z);
+        dash.rotation.y=seg.rotation.y;grp.add(dash);
+      }
+      /* pillars — never in the bus lanes (|x|>10.5 only) */
+      if(i%3===0&&Math.abs(a.x)>10.5&&a.y>2.5){
+        var pil=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.4,a.y,10),concM);
+        pil.position.set(a.x,a.y/2-0.4,a.z);pil.castShadow=true;grp.add(pil);
+        var cap=new THREE.Mesh(new THREE.BoxGeometry(width*0.8,0.7,2.2),concM);
+        cap.position.set(a.x,a.y-0.9,a.z);cap.rotation.y=seg.rotation.y;grp.add(cap);
+      }
+    }
+  }
+  DHAKA_FLYOVERS.forEach(function(f,fi){
+    var grp=new THREE.Group();grp.position.set(0,0,-f.d);scene.add(grp);
+    var F=f.flip;
+    /* main sweeping deck: enters low from the left, curves high over
+       the road, exits right — big S, ঘুরানো প্যাঁচানো */
+    var main=[];
+    for(var i=0;i<=40;i++){
+      var t=i/40;
+      var x=F*(-88+176*t);
+      var z=-52+104*t+26*Math.sin(t*Math.PI*2)*F;
+      var h=11.5*Math.sin(Math.min(1,Math.max(0,t*1.15))*Math.PI*0.5)
+            *Math.sin(Math.min(1,Math.max(0,(1-t)*1.15))*Math.PI*0.5);
+      main.push({x:x,y:Math.max(0.4,h),z:z});
+    }
+    ribbon(grp,main,12);
+    /* loop ramp: 300-degree climbing circle beside the road */
+    var loop=[],cx=F*46,cz=34,R=30;
+    for(var k=0;k<=36;k++){
+      var a2=(k/36)*Math.PI*1.72+(F>0?2.4:0.6);
+      loop.push({x:cx+Math.cos(a2)*R,y:0.4+10.8*(k/36),z:cz+Math.sin(a2)*R});
+    }
+    ribbon(grp,loop,7.5);
+    /* second crossing deck higher, opposite sweep */
+    var upper=[];
+    for(var u=0;u<=34;u++){
+      var t2=u/34;
+      upper.push({x:F*(80-160*t2),y:Math.max(0.4,15.5*Math.sin(t2*Math.PI)),
+        z:38-76*t2+18*Math.sin(t2*Math.PI*2.4)});
+    }
+    ribbon(grp,upper,10.5);
+    /* Bengali name board on the deck facing the road */
+    var sign=new THREE.Mesh(new THREE.PlaneGeometry(17,3.1),
+      new THREE.MeshBasicMaterial({map:junctionSignTexture('🌉 '+f.name),side:THREE.DoubleSide}));
+    sign.position.set(0,12.9,-10);grp.add(sign);
+    /* cars driving on the main + upper decks */
+    [main,upper].forEach(function(pts,pi){
+      for(var ci=0;ci<3;ci++){
+        var car=new THREE.Group();
+        var body=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.85,4.3),
+          new THREE.MeshStandardMaterial({color:carCols[(fi*2+pi*3+ci)%6],roughness:.45,metalness:.3}));
+        body.position.y=0.72;car.add(body);
+        var cab=new THREE.Mesh(new THREE.BoxGeometry(1.74,0.78,2.2),
+          new THREE.MeshStandardMaterial({color:0x1a2733,roughness:.3,metalness:.4}));
+        cab.position.set(0,1.48,-0.15);car.add(cab);
+        grp.add(car);
+        flyoverCars.push({grp:car,pts:pts,t:(ci/3+pi*0.17)%1,
+          speed:(pi?0.016:0.02)*(ci%2?1:1.25),d:f.d});
+      }
+    });
+    if(typeof cullList!=='undefined')cullList.push({o:grp,z:-f.d,half:120});
+  });
+}
+function updateFlyovers(dt){
+  if(!flyoverCars.length||typeof P==='undefined')return;
+  flyoverCars.forEach(function(c){
+    if(Math.abs(P.d-c.d)>260)return;
+    c.t=(c.t+c.speed*dt)%1;
+    var pts=c.pts,f=c.t*(pts.length-1),i=Math.floor(f),fr=f-i;
+    var a=pts[i],b=pts[Math.min(pts.length-1,i+1)];
+    c.grp.position.set(a.x+(b.x-a.x)*fr,a.y+(b.y-a.y)*fr+0.05,a.z+(b.z-a.z)*fr);
+    c.grp.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
   });
 }
 
@@ -5317,21 +5435,23 @@ function makeBus(skin,lite,liveryId){ /* lite: traffic buses skip cab interior +
   var housingMat=skin.id==='puki'?paint:
     (skin.id==='greenline'||skin.id==='saintmartin')?M.chrome:M.black;
   [-1,1].forEach(function(s){
-    var armTop=box(bodyG,M.black,0.72,0.05,0.05,s*1.58,3.12,-4.82);
-    armTop.rotation.z=s*0.22;
-    var armDrop=box(bodyG,M.black,0.05,0.52,0.05,s*1.9,2.98,-4.94);
-    armDrop.rotation.x=0.22;
+    /* 2.3.4 BUSSID-style: mirrors pushed FORWARD and OUT to the front
+       corners so both sit at the left/right screen edges in driver view */
+    var armTop=box(bodyG,M.black,0.85,0.05,0.05,s*1.52,3.2,-5.3);
+    armTop.rotation.z=s*0.2;
+    var armDrop=box(bodyG,M.black,0.05,0.55,0.05,s*1.84,3.04,-5.52);
+    armDrop.rotation.x=0.18;
     var big=skin.id==='brtc'?1.12:1;
-    rbox(bodyG,housingMat,0.12,0.84*big,0.44*big,0.05,s*1.88,2.68,-5.02,true);
+    rbox(bodyG,housingMat,0.13,1.0*big,0.54*big,0.05,s*1.72,2.7,-5.62,true);
     var lm=(!lite)?liveMirrors():null;
-    var face=new THREE.Mesh(new THREE.PlaneGeometry(0.36*big,0.76*big),
+    var face=new THREE.Mesh(new THREE.PlaneGeometry(0.42*big,0.86*big),
       lm?(s<0?lm.L.mat:lm.R.mat):M.mirror);
-    face.position.set(s*1.88,2.68,-4.795);bodyG.add(face);
+    face.position.set(s*1.72,2.7,-5.34);bodyG.add(face);
     mirrorFaces[s<0?'L':'R']=face;
-    rbox(bodyG,housingMat,0.11,0.34,0.34,0.04,s*1.86,2.12,-5.0);
-    var face2=new THREE.Mesh(new THREE.PlaneGeometry(0.27,0.27),
+    rbox(bodyG,housingMat,0.11,0.36,0.36,0.04,s*1.7,2.05,-5.6);
+    var face2=new THREE.Mesh(new THREE.PlaneGeometry(0.29,0.29),
       lm?(s<0?lm.L.mat:lm.R.mat):M.mirror);
-    face2.position.set(s*1.86,2.12,-4.835);bodyG.add(face2);
+    face2.position.set(s*1.7,2.05,-5.4);bodyG.add(face2);
   });
 
   /* ---- roof: AC pod with fans, hatch, drip rails ---- */
@@ -8389,12 +8509,22 @@ window.__dbg={setPos:function(d,x,sp){P.d=d;P.x=x;P.speed=sp;P.heading=0;
   cam:function(m){setCamMode(m);headYaw=headYawT=0;headDragging=false;},
   head:function(y){headYaw=headYawT=y;headDragging=true;headReturnT=999;},
   key:function(k,on){keys[k]=!!on;},
+  sim:function(secs,ctrl){var log=[];for(var t=0;t<secs;t+=1/30){
+    keys.gas=!!ctrl.gas;keys.left=!!ctrl.left;keys.right=!!ctrl.right;step(1/30);
+    if(Math.round(t*30)%30===0)log.push([Math.round(P.d),+P.x.toFixed(1),+P.heading.toFixed(2),Math.round(P.speed*3.6)]);
+    if(ctrl.untilX!=null&&((ctrl.untilX<0&&P.x<ctrl.untilX)||(ctrl.untilX>0&&P.x>ctrl.untilX)))break;
+    if(ctrl.untilD!=null&&P.d>ctrl.untilD)break;
+    if(ctrl.untilBack&&P.x>-8&&Math.abs(P.heading)<0.45)break;}
+   keys.gas=keys.left=keys.right=false;
+   return {d:Math.round(P.d),x:+P.x.toFixed(1),heading:+P.heading.toFixed(2),
+     speed:Math.round(P.speed*3.6),log:log};},
   door:function(){openDoor();},
+  setHeading:function(h){P.heading=h;},
   info:function(){return {ver:GAME_VER,state:state,d:Math.round(P.d),x:+P.x.toFixed(1),
     heading:+P.heading.toFixed(2),speed:Math.round(P.speed*3.6),wallet:wallet,
     gfx:GFX.mode,pax:(typeof G!=='undefined'?G.pax:null),
     junctions:REAL_JUNCTIONS.length,firstJ:REAL_JUNCTIONS[0].d,
-    cars:junctionCars.length,lights:junctionLights.length,navLine:window.__navLine};}};
+    cars:junctionCars.length,lights:junctionLights.length,flyCars:flyoverCars.length,navLine:window.__navLine};}};
 window.__gfxState=function(){
   var sel=document.querySelector('[data-gfx].sel');
   return {mode:GFX.mode,tier:GFX.tier,prScale:GFX.prScale,
@@ -9052,7 +9182,7 @@ document.querySelectorAll('[data-wheelsize]').forEach(function(b){
    turn your head), 3 top, 4 free 360 orbit (drag to look around) */
 function driverFov(){
   var a=camera.aspect||1;
-  return a<0.7?94:a<1?88:78;
+  return a<0.7?96:a<1?90:84; /* 2.3.4: wider so BOTH front mirrors sit at the screen edges */
 }
 function setCamMode(mode,silent){
   G.camMode=mode;saveGame();
@@ -9886,7 +10016,8 @@ function step(dt){
     /* --- steering: wheel angle, speed-sensitive, self-centring --- */
     var steerIn=(keys.left||keys.right)?((keys.left?-1:0)+(keys.right?1:0)):steerAnalog;
     if(state==='boarding')steerIn=0;
-    var maxSteer=clamp(0.62/(1+Math.abs(v)*0.045),0.20,0.62); /* 2.1.2: enough lock at speed to actually cross a lane */
+    var _nearJ=(typeof realJunctionNear==='function'&&realJunctionNear(P.d,60))||Math.abs(P.x)>10;
+    var maxSteer=clamp((_nearJ?0.88:0.62)/(1+Math.abs(v)*0.045),0.20,_nearJ?0.88:0.62); /* 2.3.4: full lock at a মোড় so the bus can actually turn in */
     var steerTarget=steerIn*maxSteer;
     var steerRate=(steerIn===0?5.2:4.4)*busSpec().steer;
     P.steer+=clamp(steerTarget-P.steer,-steerRate*dt,steerRate*dt);
@@ -9994,10 +10125,11 @@ function step(dt){
         yaw=Math.sign(latDemand)*grip/Math.abs(v);
         P.vLat-=(latDemand-Math.sign(latDemand)*grip)*dt*(keys.hand?0.85:0.22); /* slides outward, gently: it must not cancel the lane change */
       }else yaw=yawDemand;
-      P.heading=clamp(P.heading+yaw*dt,-0.68,0.68);
+      var _hLim=_nearJ?1.52:0.68; /* 2.3.4: at a junction the bus may turn a full 90deg into the side road */
+      P.heading=clamp(P.heading+yaw*dt,-_hLim,_hLim);
       /* caster self-centring: wheel released, the bus straightens
          into its new lane instead of angling into the kerb */
-      if(steerIn===0)P.heading*=Math.exp(-dt*1.15*clamp(Math.abs(v)/9,0,1));
+      if(steerIn===0&&!_nearJ&&Math.abs(P.heading)<0.6)P.heading*=Math.exp(-dt*1.15*clamp(Math.abs(v)/9,0,1)); /* 2.3.4: no self-centring mid-turn at a মোড় */
     }
     var _kappa=roadCurveKappa(P.d);
     P.vLat-=_kappa*v*Math.abs(v)*dt*0.55; /* bend pushes the bus outward */
@@ -10046,11 +10178,12 @@ function step(dt){
     var _poiNear=(typeof nearestPOI==='function')?nearestPOI(30):null;
     var _sec=(typeof roadSectionAt==='function')?roadSectionAt(P.d):null;
     var _half=_sec?_sec.half:7.55;
-    var _realJ=(typeof realJunctionNear==='function')?realJunctionNear(P.d,40):null;
+    var _realJ=(typeof realJunctionNear==='function')?realJunctionNear(P.d,60):null;
     if(_realJ&&Math.abs(P.x)>11.5&&G._jToast!==_realJ.d){
       G._jToast=_realJ.d;toast('🚦 '+_realJ.name+' — মোড়ে ঢুকলে',2400);
     }
-    var _leftLimit=((_poiNear&&Math.abs(P.d-_poiNear.d)<26)||_junc||G.branchUntil||_realJ)?-19:Math.min(-_half,P.x+dt*2.2);
+    var _sideRoad=_realJ||Math.abs(P.x)>10;
+    var _leftLimit=_sideRoad?-58:((_poiNear&&Math.abs(P.d-_poiNear.d)<26)||_junc||G.branchUntil)?-19:Math.min(-_half,P.x+dt*2.2);
     if(P.x<_leftLimit){
       P.x=_leftLimit;
       if(P.vLat<0)P.vLat*=-0.25;
@@ -10086,7 +10219,7 @@ function step(dt){
     }else if(wrongSide&&P.x<-0.6){
       wrongSide=false;
     }
-    var _rightLimit=_realJ?19:Math.max(_half,P.x-dt*2.2);
+    var _rightLimit=_sideRoad?58:Math.max(_half,P.x-dt*2.2);
     if(P.x>_rightLimit){
       P.x=_rightLimit;
       if(P.vLat>0)P.vLat*=-0.25;
@@ -10587,12 +10720,12 @@ function step(dt){
     var sinH2=Math.sin(P.heading+roadYaw),cosH2=Math.cos(P.heading+roadYaw);
     /* local eye position (x right, z toward rear), leaning a little
        into the head turn like a real neck pivot */
-    var lx=0.62+Math.sin(headYaw)*0.14;
-    var lz=-2.92+(1-Math.cos(headYaw))*0.2;
+    var lx=0.55+Math.sin(headYaw)*0.14;
+    var lz=-3.38+(1-Math.cos(headYaw))*0.2; /* 2.3.4: eye pushed forward toward the windshield, dash lower in frame */
     var vib=reduced?0:Math.sin(nowS*31)*0.006*(0.4+Math.abs(P.speed)*0.06)
       +Math.sin(nowS*47)*0.004*(P.rpm/2600)
       +roughAmt*Math.sin(nowS*23)*0.012*clamp(Math.abs(P.speed)/12,0,1);
-    var eyeY=2.44+P.heave+P.pitch*0.8+vib+headPitch*0.05;
+    var eyeY=2.52+P.heave+P.pitch*0.8+vib+headPitch*0.05;
     camPos.set(
       P.x+lx*cosH2-lz*sinH2,
       eyeY,
@@ -12353,7 +12486,7 @@ setTimeout(otaInit,300);
    upgrades take the higher level, and settings/selected bus come
    from whichever side changed most recently. A local backup of the
    pre-merge save is kept before any remote save is applied. */
-var GAME_VER='2.3.3';
+var GAME_VER='2.3.4';
 var SYNC_BROKERS=['wss://broker.emqx.io:8084/mqtt',
   'wss://broker-cn.emqx.io:8084/mqtt'];
 var SYNC={active:false,topic:null,key:null,deviceId:null,conns:{},
@@ -12975,7 +13108,7 @@ function syncEnableWithPassword(pass){
   });
 })();
 
-buildServicePlaces();buildRoadVariety();buildRoadSigns();buildRoadNetwork();buildJunctions();buildSkidMarks();patchCurveMaterials();
+buildServicePlaces();buildRoadVariety();buildRoadSigns();buildRoadNetwork();buildJunctions();buildDhakaFlyovers();buildSkidMarks();patchCurveMaterials();
 function frame(){
   requestAnimationFrame(frame);
   var nowMs=performance.now();
@@ -13034,7 +13167,7 @@ function frame(){
       camPos.set(P.x,6.4,-P.d+15.5);
     }
     updateRoadCurve();
-    try{updateJunctions(Math.min(rawDt,0.1));}catch(e){}
+    try{updateJunctions(Math.min(rawDt,0.1));updateFlyovers(Math.min(rawDt,0.1));}catch(e){}
     if((_shadowTick%180)===0)patchCurveMaterials();
     try{updateLiveMirrors();}
     catch(e){frameOk=false;noteGameError(e,'mirrors');}
